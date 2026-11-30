@@ -18,7 +18,6 @@ public:
     SpectrumView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
         setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
     }
 

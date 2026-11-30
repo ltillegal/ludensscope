@@ -18,7 +18,6 @@ public:
     {
         setTooltip ("Wheel: time window (speed). Shift+wheel: amplitude. Double-click: reset.");
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setData (const float* leftSamples, const float* rightSamples,

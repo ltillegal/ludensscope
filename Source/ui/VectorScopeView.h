@@ -14,7 +14,6 @@ public:
     VectorScopeView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
 public:

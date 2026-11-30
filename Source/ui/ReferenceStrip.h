@@ -30,7 +30,6 @@ public:
     ReferenceStrip()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     // Returns true only when the strip actually changed, so the timer can

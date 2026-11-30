@@ -19,7 +19,6 @@ public:
     VuMeterView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setUiScale (float scale) noexcept

@@ -16,7 +16,6 @@ public:
     MeterPanel()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setUiScale (float scale) noexcept
