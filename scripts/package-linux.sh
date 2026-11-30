@@ -74,7 +74,7 @@ Section: sound
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: ltillegal <alek.ludens@gmail.com>
-Depends: libasound2 | libasound2t64, libcurl4 | libcurl4t64, libfontconfig1, libfreetype6, libx11-6, libxext6, libxinerama1, libxrandr2, libxrender1, libgl1
+Depends: libasound2 | libasound2t64, libcurl4 | libcurl4t64, libfontconfig1, libfreetype6, libstdc++6, libx11-6, libxext6, libxinerama1, libxrandr2, libxrender1, libgl1
 Description: Stereo audio analyzer (VST3, CLAP, standalone)
  Spectrum, BS.1770 loudness, true peak, ORIG/REF reference, gain staging and VU.
 CONTROL
