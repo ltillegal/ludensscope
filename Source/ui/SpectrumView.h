@@ -199,36 +199,10 @@ public:
     std::function<void (float, float)> onRangeChange;
     std::function<void()> onRangeReset;
 
-    // Transparent hotspot in the bottom-right corner of the spectrum panel.
-    // The editor swaps layouts; this view only reports the click and shows a
-    // barely visible cue for the current direction.
-    std::function<void()> onToggleExpand;
-
-    void setExpanded (bool shouldExpand) noexcept
-    {
-        if (fftExpanded == shouldExpand)
-            return;
-
-        fftExpanded = shouldExpand;
-        repaint();
-    }
-
     void mouseMove (const juce::MouseEvent& e) override
     {
         cursorActive = true;
         cursorPosition = e.position;
-
-        if (expandButtonArea().contains (e.position))
-        {
-            expandHover = true;
-            setMouseCursor (juce::MouseCursor::PointingHandCursor);
-            setTooltip (fftExpanded ? "Exit fullscreen FFT  (E)"
-                                    : "Fullscreen FFT  (E) - or click this corner");
-            repaint();
-            return;
-        }
-
-        expandHover = false;
 
         bool overSnapshot = false;
 
@@ -283,7 +257,6 @@ public:
     void mouseExit (const juce::MouseEvent&) override
     {
         cursorActive = false;
-        expandHover = false;
         setMouseCursor (juce::MouseCursor::NormalCursor);
         repaint();
     }
@@ -325,23 +298,12 @@ public:
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        if (expandButtonArea().contains (e.position))
-            return;
-
         if (plotArea().contains (e.position) && onRangeReset)
             onRangeReset();
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (expandButtonArea().contains (e.position))
-        {
-            if (onToggleExpand)
-                onToggleExpand();
-
-            return;
-        }
-
         for (int i = 0; i < snapshotCount; ++i)
         {
             if (snapshotLetterAreas[(size_t) i].contains (e.position))
@@ -1148,47 +1110,6 @@ public:
             }
         }
 
-        // Fullscreen toggle. This used to be a bare 1 px square at 26% alpha,
-        // which nobody found, so it is a real button now: a plate, a border and
-        // four corner brackets. When the FFT fills the window the plate turns
-        // accent so the same corner reads as the way back.
-        {
-            const auto button = expandButtonArea();
-            const float radius = 4.5f * uiScale;
-            const float hot = expandHover || fftExpanded;
-
-            g.setColour (fftExpanded ? theme::accent.withAlpha (0.88f)
-                                     : theme::bg.withAlpha (hot ? 0.55f : 0.34f));
-            g.fillRoundedRectangle (button, radius);
-
-            g.setColour (fftExpanded ? theme::accent
-                                     : (expandHover ? theme::accent : theme::panelLine)
-                                           .withAlpha (hot ? 0.90f : 0.55f));
-            g.drawRoundedRectangle (button.reduced (0.5f), radius, 1.0f);
-
-            auto glyph = button.reduced (button.getWidth() * 0.24f);
-            const float arm = glyph.getWidth() * 0.42f;
-            const float thick = juce::jmax (1.0f, 1.3f * uiScale);
-
-            g.setColour ((fftExpanded ? theme::bg
-                                      : (expandHover ? theme::accent : theme::textDim))
-                             .withAlpha (fftExpanded ? 0.95f : (hot ? 0.95f : 0.75f)));
-
-            const auto stroke = [&] (float x1, float y1, float x2, float y2)
-            {
-                g.drawLine (x1, y1, x2, y2, thick);
-            };
-
-            // Brackets pointing out of the square: the usual "go fullscreen" glyph.
-            stroke (glyph.getX(), glyph.getY(), glyph.getX() + arm, glyph.getY());
-            stroke (glyph.getX(), glyph.getY(), glyph.getX(), glyph.getY() + arm);
-            stroke (glyph.getRight(), glyph.getY(), glyph.getRight() - arm, glyph.getY());
-            stroke (glyph.getRight(), glyph.getY(), glyph.getRight(), glyph.getY() + arm);
-            stroke (glyph.getX(), glyph.getBottom(), glyph.getX() + arm, glyph.getBottom());
-            stroke (glyph.getX(), glyph.getBottom(), glyph.getX(), glyph.getBottom() - arm);
-            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight() - arm, glyph.getBottom());
-            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight(), glyph.getBottom() - arm);
-        }
     }
 
 private:
@@ -1199,16 +1120,6 @@ private:
             .withTrimmedTop (16.0f)
             .withTrimmedBottom (14.0f)
             .withTrimmedRight (30.0f);
-    }
-
-    juce::Rectangle<float> expandButtonArea() const noexcept
-    {
-        const auto bounds = getLocalBounds().toFloat();
-        const float size = juce::jlimit (16.0f, 26.0f, 20.0f * uiScale);
-
-        return juce::Rectangle<float> (bounds.getRight() - size - 6.0f,
-                                       bounds.getBottom() - size - 6.0f,
-                                       size, size);
     }
 
     // Hit areas must be valid before the first paint, otherwise the first
@@ -1375,8 +1286,6 @@ private:
     bool showMatch = false;
     juce::StringArray matchLines;
     float uiScale = 1.0f;
-    bool fftExpanded = false;
-    bool expandHover = false;
     bool showPeakMarkers = true;
     bool showDifference = false;
     int differenceSource = 0;

@@ -192,7 +192,11 @@ public:
                           juce::Justification::centredLeft, 1, 0.65f);
 
         g.setFont (theme::detailFont (9.0f, uiScale));
-        g.drawFittedText ("older \xe2\x86\x91  " + juce::String (historySeconds(), 1) + " s",
+        // fromUTF8, not a bare literal: String(const char*) decodes the bytes as
+        // Latin-1, so the arrow used to be drawn as "â†‘".
+        const juce::String historyLabel = juce::String::fromUTF8 ("older \xe2\x86\x91  ")
+                                          + juce::String (historySeconds(), 1) + " s";
+        g.drawFittedText (historyLabel,
                           titleRow.toNearestInt(), juce::Justification::centredRight, 1, 0.6f);
 
         const auto plot = plotBounds();

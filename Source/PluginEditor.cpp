@@ -413,6 +413,12 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     fftButton.setTooltip ("FFT size/window, ballistics, tilt, smoothing, overlap, "
                           "note grid, CSV, updates  -  v" + juce::String (LUDENSCOPE_VERSION_STRING));
 
+    fullButton.setColour (juce::TextButton::buttonColourId, theme::panel);
+    fullButton.setColour (juce::TextButton::textColourOffId, theme::text);
+    fullButton.onClick = [this] { toggleFftExpanded(); };
+    fullButton.setTooltip ("Fullscreen FFT (E): the spectrum fills the window; the same button, E or Esc returns");
+    addAndMakeVisible (fullButton);
+
    #if ! defined (LUDENSCOPE_TEST_HOOKS)
     juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<LudensScopeEditor> (this)]
     {
@@ -438,7 +444,6 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
         applyRange (20.0f, 20000.0f);
     };
 
-    spectrumView.onToggleExpand = [this] { toggleFftExpanded(); };
 
     spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
 
@@ -653,7 +658,6 @@ void LudensScopeEditor::resized()
     oscilloscopeView.setUiScale (uiScale);
     referenceStrip.setUiScale (uiScale);
     vuMeterView.setUiScale (uiScale);
-    spectrumView.setExpanded (fftExpanded);
 
     const int gap = juce::roundToInt (10.0f * uiScale);
     const int railWidth = juce::roundToInt (88.0f * uiScale);
@@ -673,7 +677,7 @@ void LudensScopeEditor::resized()
         const int available = juce::jmax (0, rail.getHeight() - reclaimedHeight);
 
         juce::Component* const buttons[] = {
-            &fftButton, &guidesButton, &spanButton, &monoButton,
+            &fftButton, &guidesButton, &spanButton, &fullButton, &monoButton,
             &captureButton, &freezeButton, &undoButton, &resetButton, &donateButton
         };
 
@@ -2964,7 +2968,7 @@ void LudensScopeEditor::cycleSpan()
 void LudensScopeEditor::toggleFftExpanded()
 {
     fftExpanded = ! fftExpanded;
-    spectrumView.setExpanded (fftExpanded);
+    fullButton.setToggleState (fftExpanded, juce::dontSendNotification);
     resized();
     repaint();
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.8
+
+- The waterfall's "older ↑ 12.0 s" label no longer renders as "â†‘". The arrow is
+  UTF-8 and the literal went through the Latin-1 string constructor; it is built
+  through `fromUTF8` now, which is the same fix any other non-ASCII label needs.
+- The fullscreen FFT toggle moved out of the corner of the spectrum plot into the
+  button rail (`FULL`). In the corner it read as part of the waterfall, sat on
+  top of the FFT and took the plot's corner; `E`, `Esc` and
+  `OPTIONS → Display → Fullscreen FFT` still do the same thing.
+- The oscilloscope's window length is a labelled badge — `WINDOW 3.20 s` — that
+  appears only while the pointer is over the scope, instead of a bare "3.20 s"
+  floating over the waveform with no explanation.
+
 ## 1.3.7
 
 - Linux now ships an arm64 package next to x86_64: `LudensScope-linux-arm64.deb`

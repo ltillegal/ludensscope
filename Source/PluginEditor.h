@@ -206,6 +206,7 @@ private:
     juce::TextButton spanButton { "SPAN 10" };
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
+    juce::TextButton fullButton { "FULL" };
 
     int timingPreset = 1;
     int guidePreset = 0;
