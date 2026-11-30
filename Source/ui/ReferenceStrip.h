@@ -139,12 +139,13 @@ private:
 inline void ReferenceStrip::resized()
 {
     const float s = juce::jlimit (0.8f, 1.5f, (float) getHeight() / 100.0f);
-    auto b = getLocalBounds().toFloat().reduced (10.0f * s, 6.0f * s);
+    // Same slim inset as the waterfall block: equal margins on every side, no
+    // reserved time row under the wave (the times live in the right column).
+    auto b = getLocalBounds().toFloat().reduced (8.0f * s);
     auto right = b.removeFromRight (230.0f * s);
+    b.removeFromRight (8.0f * s);
 
-    // Symmetric margins: the block sat high in the strip because only the bottom
-    // reserved room for the time row, leaving more empty space below than above.
-    waveArea = b.withTrimmedTop (12.0f * s).withTrimmedBottom (12.0f * s);
+    waveArea = b;
 
     auto row = right.removeFromTop (30.0f * s);
     const float btnW = 42.0f * s;
@@ -226,14 +227,6 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
         g.setColour (theme::accent2);
         g.drawVerticalLine ((int) playX, waveArea.getY(), waveArea.getBottom());
 
-        g.setFont (theme::detailFont (8.0f, uiScale));
-        g.setColour (theme::textDim);
-        g.drawText (formatTime (state.loopStart) + "-" + formatTime (state.loopEnd),
-                    waveArea.withTrimmedBottom (-13.0f).withTrimmedTop (waveArea.getHeight() + 1.0f),
-                    juce::Justification::centredLeft);
-        g.drawText (formatTime (state.position) + " / " + formatTime (state.duration),
-                    waveArea.withTrimmedBottom (-13.0f).withTrimmedTop (waveArea.getHeight() + 1.0f),
-                    juce::Justification::centredRight);
     }
     else
     {
