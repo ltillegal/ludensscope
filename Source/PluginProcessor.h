@@ -221,6 +221,7 @@ public:
         int vuInputSmoothing = 80;
         int showMatch = 0;
         int uiScalePercent = 0;
+        int genreProfile = 0;
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

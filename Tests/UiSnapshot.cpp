@@ -1157,11 +1157,13 @@ int main (int argc, char** argv)
         const double accent2 = contrastRatio (light.accent2, light.bg);
         const double hot = contrastRatio (light.hot, light.bg);
         const double cold = contrastRatio (light.cold, light.bg);
+        const double good = contrastRatio (light.good, light.bg);
         const bool lightOk = text >= 4.5 && dim >= 4.5 && accent >= 4.5
-                             && accent2 >= 4.5 && hot >= 4.5 && cold >= 4.5;
+                             && accent2 >= 4.5 && hot >= 4.5 && cold >= 4.5
+                             && good >= 4.5;
 
-        std::printf ("light theme contrast: %.1f / %.1f / %.1f / %.1f / %.1f / %.1f (%s)\n",
-                     text, dim, accent, accent2, hot, cold, lightOk ? "ok" : "FAIL");
+        std::printf ("light theme contrast: %.1f / %.1f / %.1f / %.1f / %.1f / %.1f / %.1f (%s)\n",
+                     text, dim, accent, accent2, hot, cold, good, lightOk ? "ok" : "FAIL");
     }
 
     // Mono buses and processing.
@@ -1366,6 +1368,7 @@ int main (int argc, char** argv)
     testView.vuInputSmoothing = 150;
     testView.showMatch = 1;
     testView.uiScalePercent = 125;
+    testView.genreProfile = 5;
     testView.spanIndex = 2;
     testView.rangeLow = 50.0f;
     testView.rangeHigh = 5000.0f;
@@ -1394,6 +1397,7 @@ int main (int argc, char** argv)
         && restoredSettings.noteGrid == 1
         && std::abs (restoredSettings.tiltDbPerOctave - 4.5f) < 1.0e-4f;
 
+    const bool genrePersisted = restoredView.genreProfile == 5;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1
@@ -1425,7 +1429,7 @@ int main (int argc, char** argv)
 
     const bool snapshotPersisted = processor.isSnapshotFilled (1)
         && std::abs (processor.snapshotLevels (1)[100] - testLevels[100]) < 1.0e-4f
-        && settingsPersisted && viewPersisted && referencePersisted;
+        && settingsPersisted && viewPersisted && genrePersisted && referencePersisted;
     std::printf ("snapshot state round-trip: %s\n",
                  snapshotPersisted && settingsPersisted && viewPersisted ? "ok" : "FAIL");
 
@@ -1561,6 +1565,34 @@ int main (int argc, char** argv)
     presetFile.deleteFile();
     std::printf ("curve presets: %s\n", presetOk ? "ok" : "FAIL");
 
+    // Loudness target stepper: four presets in a ring, a custom value snaps
+    // to the list, and the platform gain is the reduction a normaliser
+    // applies (never a boost).
+    const bool targetCycleOk = MeterPanel::steppedTargetIndex (-1, 1) == 0
+        && MeterPanel::steppedTargetIndex (-1, -1) == 0
+        && MeterPanel::steppedTargetIndex (0, -1) == 3
+        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (0, 1)].lufs == -16.0f
+        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (2, 1)].lufs == -9.0f
+        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (3, 1)].lufs == -14.0f
+        && MeterPanel::targetPresetIndex (-18.0f) == -1
+        && MeterPanel::targetPresetIndex (-14.0f) == 0;
+
+    // Loud master: lowered by the difference. Quiet master: lifted, but the
+    // boost stops at -1 dBTP, exactly like Spotify documents.
+    const bool targetGainOk =
+        std::abs (MeterPanel::platformGain (-12.8f, -1.0f, -14.0f, true) + 1.2f) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-20.0f, -5.0f, -14.0f, true) - 4.0f) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-20.0f, -2.0f, -14.0f, true) - 1.0f) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-16.0f, -0.2f, -14.0f, true)) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-16.0f, -1.0f, -14.0f, true)) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-16.0f, -0.5f, -14.0f, true)) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-20.0f, -5.0f, -14.0f, false)) < 1.0e-4f
+        && std::abs (MeterPanel::platformGain (-12.8f, -1.0f, -14.0f, false) + 1.2f) < 1.0e-4f;
+
+    std::printf ("target presets: %s (cycle, gain %.2f)\n",
+                 targetCycleOk && targetGainOk ? "ok" : "FAIL",
+                 (double) MeterPanel::platformGain (-12.8f, -1.0f, -14.0f, true));
+
     // Lite preview for the website: a dedicated processor keeps the shot clean
     // of the state the tests above left behind, and a fresh editor without the
     // testing unlock shows what a free user gets - no reference strip, taller
@@ -1633,5 +1665,6 @@ int main (int argc, char** argv)
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && licenceOk && activationOk
+           && targetCycleOk && targetGainOk
            && liteLayoutOk ? 0 : 1;
 }

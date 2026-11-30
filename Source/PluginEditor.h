@@ -237,6 +237,7 @@ private:
     int waterfallHistory = 2;
     int soloZone = -1;
     bool fftExpanded = false;
+    int genreProfileIndex = 0;
     bool applyingSettings = false;
 
     // State captured before the last RESET.

@@ -162,6 +162,17 @@ if(LUDENSCOPE_BUILD_TESTS)
     LudensScopeBinaryData
     juce::juce_recommended_config_flags)
 
+  juce_add_console_app(LudensScopeAnalyze PRODUCT_NAME "LudensScopeAnalyze")
+  target_sources(LudensScopeAnalyze PRIVATE
+    Tools/AnalyzeFiles.cpp
+    Source/dsp/LoudnessMeter.cpp
+    Source/dsp/SpectrumAnalyzer.cpp)
+  target_include_directories(LudensScopeAnalyze PRIVATE Source)
+  target_link_libraries(LudensScopeAnalyze PRIVATE
+    juce::juce_audio_formats
+    juce::juce_dsp
+    juce::juce_recommended_config_flags)
+
   add_test(NAME loudness COMMAND LudensScopeLoudnessCalibration)
   add_test(NAME spectrum COMMAND LudensScopeCalibration)
 

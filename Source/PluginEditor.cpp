@@ -397,6 +397,18 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     spectrumView.setGuideZones (guidePresets()[0].zones);
 
+    spectrumView.onGenreStep = [this] (int delta)
+    {
+        const int count = juce::jmax (1, genreprofiles::count());
+        genreProfileIndex = ((genreProfileIndex + delta) % count + count) % count;
+        spectrumView.setGenreProfile (genreProfileIndex);
+        meterPanel.setGenreInfo (genreProfileIndex);
+        repaint();
+    };
+
+    spectrumView.setGenreProfile (genreProfileIndex);
+    meterPanel.setGenreInfo (genreProfileIndex);
+
     spectrumView.onGuideSolo = [this] (int index) { toggleGuideSolo (index); };
 
     meterPanel.onTargetChange = [this] (float) { saveViewSettings(); };
@@ -791,8 +803,10 @@ void LudensScopeEditor::resized()
     spectrumView.setBounds (r);
     spectrogramView.setBounds (waterfall);
     meterPanel.setBounds (rightColumn);
+    // 384 is the height the loudness panel needs at 100%: header, target
+    // stepper, hero, the compact rows, a 34 px history and the footer.
     meterPanel.setUiScale (juce::jmin (uiScale,
-        (float) rightColumn.getHeight() / 373.0f));
+        (float) rightColumn.getHeight() / 384.0f));
 
     auto vectorBounds = bottom.removeFromLeft (bottomHeight);
     bottom.removeFromLeft (gap);
@@ -1968,6 +1982,11 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     spectrumView.setShowMatch (showMatch);
 
     uiScalePercent = settings.uiScalePercent;
+
+    genreProfileIndex = juce::jlimit (0, juce::jmax (0, genreprofiles::count() - 1),
+                                      settings.genreProfile);
+    spectrumView.setGenreProfile (genreProfileIndex);
+    meterPanel.setGenreInfo (genreProfileIndex);
     forceUiScale = false;
     resized();
 
@@ -2043,6 +2062,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.vuInputSmoothing = vuInputSmoothingMs;
     settings.showMatch = full ? (showMatch ? 1 : 0) : preserved.showMatch;
     settings.uiScalePercent = uiScalePercent;
+    settings.genreProfile = genreProfileIndex;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 

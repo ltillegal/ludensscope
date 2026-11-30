@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "GuidePresets.h"
+#include "GenreProfiles.h"
 #include "Theme.h"
 
 class SpectrumView : public juce::Component,
@@ -154,6 +155,16 @@ public:
 
     bool hasReferenceCurve() const noexcept { return hasReference; }
 
+    void setGenreProfile (int index) noexcept
+    {
+        genreIndex = juce::jlimit (-1, juce::jmax (0, genreprofiles::count() - 1), index);
+        repaint();
+    }
+
+    int getGenreProfile() const noexcept { return genreIndex; }
+
+    std::function<void (int)> onGenreStep;
+
     void setReferencePlaceholder (const juce::String& text)
     {
         referencePlaceholder = text;
@@ -217,6 +228,24 @@ public:
     {
         cursorActive = true;
         cursorPosition = e.position;
+
+        if (genreIndex >= 0 && genreprofiles::count() > 0)
+        {
+            const auto chip = genreChipRect();
+            const float arrow = 16.0f * uiScale;
+
+            if (chip.withWidth (arrow).contains (e.position))
+            {
+                if (onGenreStep) onGenreStep (-1);
+                return;
+            }
+
+            if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
+            {
+                if (onGenreStep) onGenreStep (1);
+                return;
+            }
+        }
 
         if (expandButtonArea().contains (e.position))
         {
@@ -635,6 +664,8 @@ public:
                                                            theme::accent.withAlpha (0.01f), plot.getBottom()));
         g.fillPath (filled);
 
+        drawGenreCorridor (g, plot, xFor, yFor, false);
+
         g.setColour (theme::accent.withAlpha (0.08f));
         g.strokePath (curve, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
@@ -646,6 +677,8 @@ public:
         g.setColour (theme::accent);
         g.strokePath (curve, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
+
+        drawGenreCorridor (g, plot, xFor, yFor, true);
 
         juce::Path peakPath;
 
@@ -1255,6 +1288,120 @@ private:
         return theme::accent2.interpolatedWith (theme::accent, (corr - 0.5f) / 0.5f);
     }
 
+    juce::Rectangle<float> genreChipRect() const noexcept
+    {
+        const auto plot = plotArea();
+        const float w = 186.0f * uiScale;
+        return { plot.getRight() - w - 10.0f * uiScale, plot.getY() + 8.0f * uiScale,
+                 w, 20.0f * uiScale };
+    }
+
+    // Genre corridor: the shaded p10-p90 band and its median, level-anchored to
+    // the live spectrum over 100 Hz - 10 kHz (the profiles are normalised the
+    // same way, so only the shape comes from the data).
+    template <typename XFor, typename YFor>
+    void drawGenreCorridor (juce::Graphics& g, juce::Rectangle<float> plot,
+                            XFor&& xFor, YFor&& yFor, bool medianOnly)
+    {
+        if (genreIndex < 0 || genreprofiles::count() == 0 || hasReference)
+            return;
+
+        const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1, genreIndex)];
+
+        if (gp == nullptr)
+            return;
+
+        float liveSum = 0.0f;
+        int liveCount = 0;
+
+        for (int i = 0; i < numBins; ++i)
+        {
+            const float hz = minFrequency * std::pow (maxFrequency / minFrequency,
+                                                      (float) i / (float) (numBins - 1));
+
+            if (hz >= 100.0f && hz <= 10000.0f)
+            {
+                liveSum += levels[(size_t) i];
+                ++liveCount;
+            }
+        }
+
+        const float anchor = liveCount > 0 ? liveSum / (float) liveCount : 0.0f;
+
+        const float fLow = juce::jmax (rangeLow, 50.0f);
+        const float fHigh = juce::jmin (rangeHigh, 16000.0f);
+
+        if (fHigh <= fLow)
+            return;
+
+        const float startFraction = fractionForHz (fLow);
+        const float endFraction = fractionForHz (fHigh);
+        const int steps = juce::jmax (2, (int) std::ceil ((endFraction - startFraction) * plot.getWidth()));
+
+        juce::Path band, median;
+
+        for (int s = 0; s < steps; ++s)
+        {
+            const float fraction = startFraction + (endFraction - startFraction)
+                                                       * (float) s / (float) (steps - 1);
+            const float x = xFor (fraction);
+            const float hi = yFor (levelAt (gp->high, fraction) + anchor);
+            const float md = yFor (levelAt (gp->median, fraction) + anchor);
+
+            if (s == 0)
+            {
+                band.startNewSubPath (x, hi);
+                median.startNewSubPath (x, md);
+            }
+            else
+            {
+                band.lineTo (x, hi);
+                median.lineTo (x, md);
+            }
+        }
+
+        for (int s = steps - 1; s >= 0; --s)
+        {
+            const float fraction = startFraction + (endFraction - startFraction)
+                                                       * (float) s / (float) (steps - 1);
+            band.lineTo (xFor (fraction), yFor (levelAt (gp->low, fraction) + anchor));
+        }
+
+        band.closeSubPath();
+
+        if (! medianOnly)
+        {
+            g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.14f), plot.getY(),
+                                                               theme::accent.withAlpha (0.015f), plot.getBottom()));
+            g.fillPath (band);
+
+            g.setColour (theme::accent.withAlpha (0.16f));
+            g.strokePath (band, juce::PathStrokeType (0.9f));
+            return;
+        }
+
+        g.setColour (theme::accent2.withAlpha (0.85f));
+        g.strokePath (median, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
+                                                    juce::PathStrokeType::rounded));
+
+        const auto chip = genreChipRect();
+        g.setColour (theme::bg.withAlpha (0.55f));
+        g.fillRoundedRectangle (chip, 5.0f);
+        g.setColour (theme::panelLine.withAlpha (0.7f));
+        g.drawRoundedRectangle (chip.reduced (0.5f), 5.0f, 1.0f);
+
+        g.setFont (theme::detailFont (8.5f, uiScale));
+        g.setColour (theme::textDim);
+        g.drawText ("<", chip.withWidth (14.0f * uiScale), juce::Justification::centred);
+        g.drawText (">", chip.withTrimmedLeft (chip.getWidth() - 14.0f * uiScale),
+                    juce::Justification::centred);
+
+        g.setColour (theme::text);
+        g.drawText (juce::String (gp->label) + "  n=" + juce::String (gp->measured),
+                    chip.withTrimmedLeft (14.0f * uiScale).withTrimmedRight (14.0f * uiScale),
+                    juce::Justification::centred);
+    }
+
     float levelAt (const std::array<float, numBins>& data, float fraction) const noexcept
     {
         const float hz = frequencyForFraction (fraction);
@@ -1359,6 +1506,7 @@ private:
     std::array<juce::Rectangle<float>, snapshotCount> snapshotLetterAreas {};
 
     bool hasReference = false;
+    int genreIndex = 0;
     juce::String referencePlaceholder;
     bool hasTargetCurve = false;
     juce::String targetCurveName;

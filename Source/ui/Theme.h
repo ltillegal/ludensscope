@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <cmath>
 
 namespace theme
 {
@@ -12,7 +13,7 @@ namespace theme
     struct Colours
     {
         juce::Colour bg, bgBottom, panel, panelTop, panelLine, grid, gridStrong;
-        juce::Colour text, textDim, accent, accent2, hot, cold;
+        juce::Colour text, textDim, accent, accent2, hot, cold, good;
     };
 
     inline juce::Colour c (juce::uint32 argb) { return juce::Colour (argb); }
@@ -23,31 +24,38 @@ namespace theme
             // 0: Blue (current)
             { c(0xff012d3a), c(0xff013746), c(0xff014e68), c(0xff01536e), c(0xff0d6a86),
               c(0xff01566f), c(0xff0d6a86), c(0xffeaf8fb), c(0xffa9cdd8), c(0xff7beeff),
-              c(0xffffc46b), c(0xffff8a7a), c(0xffa6c6ff) },
+              c(0xffffc46b), c(0xffff8a7a), c(0xffa6c6ff),
+              c(0xff7ef0a8) },
             // 1: Dark
             { c(0xff07080a), c(0xff0c0f14), c(0xff0e1116), c(0xff141922), c(0xff1f262f),
               c(0xff161b21), c(0xff2a313a), c(0xffc3ccd6), c(0xff6e7884), c(0xff5ee1cf),
-              c(0xfff0b45e), c(0xfff2705f), c(0xff6ea8ff) },
+              c(0xfff0b45e), c(0xfff2705f), c(0xff6ea8ff),
+              c(0xff5ee1a0) },
             // 2: Light — all semantic colours reach WCAG AA (4.5:1) on bg.
             { c(0xffdfe6ea), c(0xffeef3f6), c(0xfff7f9fb), c(0xffffffff), c(0xff8ea2ac),
               c(0xff9aabb4), c(0xff7d909a), c(0xff17262e), c(0xff4f626d), c(0xff076b7f),
-              c(0xff8c5500), c(0xffb53327), c(0xff2b5bbd) },
+              c(0xff8c5500), c(0xffb53327), c(0xff2b5bbd),
+              c(0xff0a6b36) },
             // 3: Magenta
             { c(0xff1a0a15), c(0xff240d1c), c(0xff33132a), c(0xff421a36), c(0xff5a2448),
               c(0xff2a1022), c(0xff6b2c55), c(0xfff6d9ea), c(0xffb07f9b), c(0xffff5fbf),
-              c(0xffffc46b), c(0xffff6b6b), c(0xffc9a0ff) },
+              c(0xffffc46b), c(0xffff6b6b), c(0xffc9a0ff),
+              c(0xff6ff0a8) },
             // 4: Green
             { c(0xff071a10), c(0xff0b2418), c(0xff0f2e1f), c(0xff143c29), c(0xff1f5338),
               c(0xff0c2417), c(0xff256b48), c(0xffd6f2e0), c(0xff7fae94), c(0xff4fe08a),
-              c(0xffffd166), c(0xffff7a6b), c(0xff8fd3ff) },
+              c(0xffffd166), c(0xffff7a6b), c(0xff8fd3ff),
+              c(0xff4fe08a) },
             // 5: Red
             { c(0xff1a0808), c(0xff260c0c), c(0xff331111), c(0xff421717), c(0xff5a2020),
               c(0xff2a0f0f), c(0xff6b2626), c(0xfff6dada), c(0xffb08080), c(0xffff7a5c),
-              c(0xffffc46b), c(0xffff3b3b), c(0xff8fb4ff) },
+              c(0xffffc46b), c(0xffff3b3b), c(0xff8fb4ff),
+              c(0xff6fe3a0) },
             // 6: Orange
             { c(0xff1a0f05), c(0xff241507), c(0xff33200c), c(0xff422a12), c(0xff5a3a1f),
               c(0xff2a1a0c), c(0xff6b4724), c(0xfff6e6d2), c(0xffb09072), c(0xffff9f43),
-              c(0xffffd166), c(0xffff6b5e), c(0xff8fb4ff) },
+              c(0xffffd166), c(0xffff6b5e), c(0xff8fb4ff),
+              c(0xff7be6a4) },
         } };
 
         return values;
@@ -66,6 +74,7 @@ namespace theme
     inline juce::Colour accent2    { 0xffffc46b };
     inline juce::Colour hot        { 0xffff8a7a };
     inline juce::Colour cold       { 0xffa6c6ff };
+    inline juce::Colour good       { 0xff7ef0a8 };
 
     inline int currentTheme = 0;
 
@@ -87,6 +96,7 @@ namespace theme
         accent2    = colours.accent2;
         hot        = colours.hot;
         cold       = colours.cold;
+        good       = colours.good;
     }
 
     inline int getTheme() noexcept { return currentTheme; }
@@ -159,6 +169,60 @@ namespace theme
         g.drawRoundedRectangle (bounds.reduced (0.5f), radius, 1.0f);
     }
 
+    // Semantic state of a reading: green = on target / healthy, amber =
+    // close but drifting, red = past the limit, blue = below target.
+    enum class Status { neutral, good, warn, bad, cold };
+
+    inline juce::Colour statusColour (Status status)
+    {
+        switch (status)
+        {
+            case Status::good: return good;
+            case Status::warn: return accent2;
+            case Status::bad:  return hot;
+            case Status::cold: return cold;
+            case Status::neutral: break;
+        }
+
+        return textDim;
+    }
+
+    // Integrated loudness against the target: +/-0.7 LU counts as on target
+    // (momentary readings breathe by a few tenths), up to 1.5 LU either way
+    // is a warning, anything further is over/quiet.
+    inline Status lufsStatus (float value, float target, bool enabled) noexcept
+    {
+        if (! enabled || value <= -99.0f)
+            return Status::neutral;
+
+        const float delta = value - target;
+
+        if (std::abs (delta) <= 0.7f)
+            return Status::good;
+
+        if (delta > 0.0f)
+            return delta <= 1.5f ? Status::warn : Status::bad;
+
+        return delta >= -1.5f ? Status::warn : Status::cold;
+    }
+
+    // -1 dBTP is the streaming ceiling: below it is healthy, between the
+    // ceiling and 0 dBTP is risky, above 0 the signal inter-sample clips.
+    inline Status peakStatus (float dbtp) noexcept
+    {
+        if (dbtp <= -99.0f) return Status::neutral;
+        if (dbtp > 0.0f)    return Status::bad;
+        if (dbtp > -1.0f)   return Status::warn;
+        return Status::good;
+    }
+
+    inline Status correlationStatus (float correlation) noexcept
+    {
+        if (correlation < 0.0f)  return Status::bad;
+        if (correlation < 0.2f)  return Status::warn;
+        return Status::good;
+    }
+
     inline juce::Font labelFont (float size)
     {
         return juce::Font (juce::FontOptions (size).withFallbackEnabled (true));
@@ -181,18 +245,4 @@ namespace theme
     inline juce::Font detailFont (float size, float scale) { return labelFont (size * scale); }
     inline juce::Font detailBoldFont (float size, float scale) { return boldFont (size * scale); }
     inline juce::Font detailMonoFont (float size, float scale) { return monoFont (size * scale); }
-
-    inline juce::Colour levelColour (float lufs)
-    {
-        if (lufs > -9.0f)  return hot;
-        if (lufs > -18.0f) return accent2;
-        return accent;
-    }
-
-    inline juce::Colour peakColour (float dbtp)
-    {
-        if (dbtp > -1.0f) return hot;
-        if (dbtp > -3.0f) return accent2;
-        return accent;
-    }
 }
