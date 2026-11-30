@@ -222,7 +222,8 @@ public:
         {
             expandHover = true;
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
-            setTooltip (fftExpanded ? "Exit fullscreen FFT" : "Fullscreen FFT");
+            setTooltip (fftExpanded ? "Exit fullscreen FFT  (E)"
+                                    : "Fullscreen FFT  (E) - or click this corner");
             repaint();
             return;
         }
@@ -445,9 +446,12 @@ public:
         g.setFont (theme::detailMonoFont (9.0f, uiScale));
 
         // Everything drawn over the plot (grid, guide zones, the stereo band)
-        // is clipped to the plot's rounded corners.
-        juce::Graphics::ScopedSaveState plotState (g);
+        // is clipped to the plot's rounded corners. The clip is released with an
+        // explicit restore below: a ScopedSaveState would live to the end of
+        // paint() and clip away the fullscreen button, which sits in the panel
+        // padding outside the plot.
         juce::Path plotClip;
+        g.saveState();
         plotClip.addRoundedRectangle (plot, 6.0f * uiScale);
         g.reduceClipRegion (plotClip);
 
@@ -1005,6 +1009,8 @@ public:
             }
         }
 
+        g.restoreState();
+
         if (cursorActive && plot.contains (cursorPosition))
         {
             const float fraction = juce::jlimit (0.0f, 1.0f,
@@ -1142,18 +1148,46 @@ public:
             }
         }
 
-        // Drawn last so the cue stays above the plot, but deliberately faint:
-        // the corner is a hotspot, not a new labelled control. A plain square
-        // outline is the whole glyph; the fullscreen state adds a second one.
+        // Fullscreen toggle. This used to be a bare 1 px square at 26% alpha,
+        // which nobody found, so it is a real button now: a plate, a border and
+        // four corner brackets. When the FFT fills the window the plate turns
+        // accent so the same corner reads as the way back.
         {
             const auto button = expandButtonArea();
-            const float alpha = fftExpanded ? 0.80f : (expandHover ? 0.70f : 0.26f);
+            const float radius = 4.5f * uiScale;
+            const float hot = expandHover || fftExpanded;
 
-            g.setColour (theme::textDim.withAlpha (alpha));
-            g.drawRect (button.reduced (button.getWidth() * 0.18f).toNearestInt(), 1);
+            g.setColour (fftExpanded ? theme::accent.withAlpha (0.88f)
+                                     : theme::bg.withAlpha (hot ? 0.55f : 0.34f));
+            g.fillRoundedRectangle (button, radius);
 
-            if (fftExpanded)
-                g.drawRect (button.reduced (button.getWidth() * 0.36f).toNearestInt(), 1);
+            g.setColour (fftExpanded ? theme::accent
+                                     : (expandHover ? theme::accent : theme::panelLine)
+                                           .withAlpha (hot ? 0.90f : 0.55f));
+            g.drawRoundedRectangle (button.reduced (0.5f), radius, 1.0f);
+
+            auto glyph = button.reduced (button.getWidth() * 0.24f);
+            const float arm = glyph.getWidth() * 0.42f;
+            const float thick = juce::jmax (1.0f, 1.3f * uiScale);
+
+            g.setColour ((fftExpanded ? theme::bg
+                                      : (expandHover ? theme::accent : theme::textDim))
+                             .withAlpha (fftExpanded ? 0.95f : (hot ? 0.95f : 0.75f)));
+
+            const auto stroke = [&] (float x1, float y1, float x2, float y2)
+            {
+                g.drawLine (x1, y1, x2, y2, thick);
+            };
+
+            // Brackets pointing out of the square: the usual "go fullscreen" glyph.
+            stroke (glyph.getX(), glyph.getY(), glyph.getX() + arm, glyph.getY());
+            stroke (glyph.getX(), glyph.getY(), glyph.getX(), glyph.getY() + arm);
+            stroke (glyph.getRight(), glyph.getY(), glyph.getRight() - arm, glyph.getY());
+            stroke (glyph.getRight(), glyph.getY(), glyph.getRight(), glyph.getY() + arm);
+            stroke (glyph.getX(), glyph.getBottom(), glyph.getX() + arm, glyph.getBottom());
+            stroke (glyph.getX(), glyph.getBottom(), glyph.getX(), glyph.getBottom() - arm);
+            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight() - arm, glyph.getBottom());
+            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight(), glyph.getBottom() - arm);
         }
     }
 
@@ -1170,10 +1204,10 @@ private:
     juce::Rectangle<float> expandButtonArea() const noexcept
     {
         const auto bounds = getLocalBounds().toFloat();
-        const float size = juce::jlimit (12.0f, 20.0f, 16.0f * uiScale);
+        const float size = juce::jlimit (16.0f, 26.0f, 20.0f * uiScale);
 
-        return juce::Rectangle<float> (bounds.getRight() - size - 5.0f,
-                                       bounds.getBottom() - size - 5.0f,
+        return juce::Rectangle<float> (bounds.getRight() - size - 6.0f,
+                                       bounds.getBottom() - size - 6.0f,
                                        size, size);
     }
 

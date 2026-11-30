@@ -112,6 +112,7 @@ public:
 
 private:
     void appendScope (const float* left, const float* right, int numSamples) noexcept;
+    void prepareScopeBuffer (double sampleRate);
     void resetDisplay();
     void cycleSpan();
     void toggleFftExpanded();
@@ -169,7 +170,10 @@ private:
     void exportViewPng();
     void applySmoothing();
 
-    static constexpr int scopeSize = 158400; // 3.3 s at 48 kHz
+    // The oscilloscope keeps a rolling capture, sized from the running sample
+    // rate so the time window is the same at 44.1, 48, 96 or 192 kHz. The size
+    // itself lives in scopeSize, filled in by prepareScopeBuffer().
+    static constexpr double scopeSeconds = 3.2;
     static constexpr int readChunk = 16384;
     static constexpr int vuHoldTicks = 30; // ~1 s at 30 Hz
 
@@ -309,7 +313,8 @@ private:
     TruePeakDetector truePeakLeft, truePeakRight;
 
     std::vector<float> readLeft, readRight;
-    std::array<float, scopeSize> scopeLeft {}, scopeRight {};
+    int scopeSize = 0;
+    std::vector<float> scopeLeft, scopeRight;
 
     double preparedSampleRate = 0.0;
     bool frozen = false;

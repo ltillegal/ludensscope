@@ -464,6 +464,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     readRight.resize (readChunk);
 
     preparedSampleRate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0;
+    prepareScopeBuffer (preparedSampleRate);
     analyzer.prepare (preparedSampleRate);
     sideAnalyzer.prepare (preparedSampleRate);
     stereoAnalyzer.prepare (preparedSampleRate);
@@ -824,6 +825,7 @@ void LudensScopeEditor::timerCallback()
         analyzer.prepare (sampleRate);
         sideAnalyzer.prepare (sampleRate);
         stereoAnalyzer.prepare (sampleRate);
+        prepareScopeBuffer (sampleRate);
         oscilloscopeView.setSampleRate (sampleRate);
 
         // Cached reference audio is at the old rate; reload it.
@@ -1087,9 +1089,23 @@ void LudensScopeEditor::timerCallback()
     }
 }
 
+void LudensScopeEditor::prepareScopeBuffer (double sampleRate)
+{
+    const double rate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    const int wanted = juce::jlimit (4096, 1 << 20,
+                                     juce::roundToInt (scopeSeconds * rate));
+
+    if (wanted == scopeSize)
+        return;
+
+    scopeSize = wanted;
+    scopeLeft.assign ((size_t) scopeSize, 0.0f);
+    scopeRight.assign ((size_t) scopeSize, 0.0f);
+}
+
 void LudensScopeEditor::appendScope (const float* left, const float* right, int numSamples) noexcept
 {
-    if (numSamples <= 0)
+    if (numSamples <= 0 || scopeSize <= 0)
         return;
 
     const int take = std::min (numSamples, scopeSize);
@@ -1365,6 +1381,9 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addItem (721, "0 VU = -18 dBFS (EBU)", full, vuZeroDbfs == -18);
     displayMenu.addItem (722, "0 VU = -20 dBFS (SMPTE)", full, vuZeroDbfs == -20);
 
+    displayMenu.addSeparator();
+    displayMenu.addItem (760, "Fullscreen FFT  (E)", true, fftExpanded);
+
     menu.addSubMenu ("Display", displayMenu);
 
     juce::PopupMenu referenceMenu;
@@ -1482,6 +1501,12 @@ void LudensScopeEditor::applyFftMenu (int result)
         vuZeroDbfs = result == 722 ? -20 : -18;
         applyGainStaging();
         saveViewSettings();
+        return;
+    }
+
+    if (result == 760)
+    {
+        toggleFftExpanded();
         return;
     }
 
@@ -2898,8 +2923,8 @@ void LudensScopeEditor::resetDisplay()
     correlation = 0.0f;
     truePeakOvers = 0;
 
-    scopeLeft.fill (0.0f);
-    scopeRight.fill (0.0f);
+    std::fill (scopeLeft.begin(), scopeLeft.end(), 0.0f);
+    std::fill (scopeRight.begin(), scopeRight.end(), 0.0f);
 
     analyzer.update();
 
@@ -2999,6 +3024,11 @@ bool LudensScopeEditor::keyPressed (const juce::KeyPress& key)
         case 'f':
         case 'F':
             freezeButton.triggerClick();
+            return true;
+
+        case 'e':
+        case 'E':
+            toggleFftExpanded();
             return true;
 
         default:

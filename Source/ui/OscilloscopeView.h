@@ -153,11 +153,16 @@ public:
         if (count < 4)
             return;
 
-        // Trigger on the first rising zero crossing in the first half of the buffer.
-        int start = 0;
-        const int searchLimit = count / 2;
+        // The newest sample sits at the right edge, so the window ends there and
+        // the trigger only nudges its start back to a rising zero crossing to
+        // stop the waveform crawling. Searching from the front of the buffer
+        // instead threw away up to half the window: the label said 3.2 s while
+        // the drawn span was often half of that.
+        int start = juce::jmax (0, count - window);
+        const int triggerSpan = juce::jmin (start,
+                                            juce::roundToInt (0.05 * sampleRate));
 
-        for (int i = 1; i < searchLimit; ++i)
+        for (int i = start; i > start - triggerSpan && i > 0; --i)
         {
             if (left[(size_t) (i - 1)] <= 0.0f && left[(size_t) i] > 0.0f)
             {

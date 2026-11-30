@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.5
+
+- The fullscreen FFT button is actually visible now. It was a 1 px square at
+  26% alpha, and worse, the plot's clip region stayed alive to the end of
+  `paint()`, so the corner it lived in was clipped away: nothing was drawn at
+  all. It is a proper button in the corner of the spectrum panel (plate, border,
+  four brackets), it turns accent-filled while the FFT fills the window, and the
+  same toggle is in `OPTIONS -> Display -> Fullscreen FFT` and on `E`.
+- The oscilloscope shows the time window it promises. The trigger searched for a
+  zero crossing anywhere in the first half of the buffer and then drew from
+  there, so the visible span was often half the labelled one (3.2 s on the
+  label, ~1.6 s on screen). The window now ends at the newest sample and the
+  trigger only nudges the start back to a crossing.
+- The oscilloscope capture is 3.2 s at the running sample rate instead of 158400
+  fixed samples, which is 3.3 s at 48 kHz but only 1.65 s at 96 kHz and 0.8 s at
+  192 kHz. Zooming with the wheel still works and is remembered.
+
 ## 1.3.4
 
 - Fixed the macOS installer failing at the last step with "could not move

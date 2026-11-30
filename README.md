@@ -164,10 +164,11 @@ cmake --build --preset dev -j$(nproc)
    as it is mono) and the outline colour is correlation — red where a band goes
    anti-phase, amber near decorrelated, cyan when mono-compatible. Hovering the
    spectrum shows the correlation and side/mid of the band under the cursor.
-   OSCILLOSCOPE — zero-crossing triggered. Mouse wheel over the scope changes the time window (up to ~2.7 s),
-   Shift+wheel the vertical gain, double-click resets. The badge shows PEAK /
-   RMS / CREST / LUFS over the visible window. `MONO` analyses the channel sum
-   to check mono compatibility.
+   OSCILLOSCOPE — 3.2 s rolling window at whatever sample rate the project
+   runs at, the newest audio at the right edge, and a zero-crossing nudge at the
+   start so the waveform does not crawl. Mouse wheel over the scope changes the
+   time window, Shift+wheel the vertical gain, double-click resets. `MONO`
+   analyses the channel sum to check mono compatibility.
 6. FFT snapshots: click the `A`–`D` letter in the spectrum header to select a
    slot; `CAPTURE` stores the averaged spectrum in it. Filled slots are drawn as
    coloured dashed lines; the inspector shows the level and the delta to the
@@ -200,7 +201,7 @@ cmake --build --preset dev -j$(nproc)
    window/gain, target curve) and the
    reference metadata.
 
-Hotkeys: `A` — REF/MIX, `F` — freeze, `Esc` — clear the band solo.
+Hotkeys: `A` — REF/MIX, `F` — freeze, `E` — fullscreen FFT, `Esc` — clear the band solo or leave the fullscreen FFT.
 Guides: `Shift`/`Alt` + click on a zone toggles band solo; a plain click on
 the graph never filters the host output. Space is not intercepted — it belongs
 to the host transport. The plugin also
