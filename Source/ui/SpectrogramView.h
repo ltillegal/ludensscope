@@ -16,7 +16,10 @@ class SpectrogramView : public juce::Component
 public:
     SpectrogramView()
     {
-        setOpaque (true);
+        // Not opaque: the panel only paints a rounded rectangle, so the
+        // pixels outside the corner radius must come from the parent. With
+        // setOpaque(true) JUCE skips that and the corners show whatever was
+        // in the buffer, which is what made them look chipped.
 
         for (int i = 0; i < paletteSize; ++i)
             palette[(size_t) i] = heat ((float) i / (float) (paletteSize - 1));

@@ -17,7 +17,10 @@ class SpectrumView : public juce::Component,
 public:
     SpectrumView()
     {
-        setOpaque (true);
+        // Not opaque: the panel only paints a rounded rectangle, so the
+        // pixels outside the corner radius must come from the parent. With
+        // setOpaque(true) JUCE skips that and the corners show whatever was
+        // in the buffer, which is what made them look chipped.
         setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
     }
 

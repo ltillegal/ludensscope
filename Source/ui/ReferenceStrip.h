@@ -29,7 +29,10 @@ public:
 
     ReferenceStrip()
     {
-        setOpaque (true);
+        // Not opaque: the panel only paints a rounded rectangle, so the
+        // pixels outside the corner radius must come from the parent. With
+        // setOpaque(true) JUCE skips that and the corners show whatever was
+        // in the buffer, which is what made them look chipped.
     }
 
     // Returns true only when the strip actually changed, so the timer can
@@ -177,9 +180,9 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
 
     // Waveform.
     g.setColour (theme::bg.withAlpha (0.55f));
-    g.fillRoundedRectangle (waveArea, 3.0f);
+    g.fillRoundedRectangle (waveArea, 6.0f * s);
     g.setColour (theme::panelLine);
-    g.drawRoundedRectangle (waveArea.reduced (0.5f), 3.0f, 1.0f);
+    g.drawRoundedRectangle (waveArea.reduced (0.5f), 6.0f * s, 1.0f);
 
     if (state.duration > 0.0 && ! state.waveform.empty())
     {
