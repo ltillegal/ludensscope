@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.3.9
+
+- The spectrum's dB and frequency scales are visible again. Both were drawn
+  inside the plot's rounded-corner clip, so everything outside the plot
+  rectangle was cut off and the reserved margins stayed empty. The dB labels now
+  sit centred in a 24 px gutter instead of 30, which also makes the plot 6 px
+  wider.
+- The waterfall fills its block: the title and the colour legend are gone, the
+  image takes the whole surface and keeps only the panel's 8 px inset.
+- The reference waveform is scaled to its own peak and uses the full height of
+  the strip; a quiet reference used to draw as a thin line inside an empty frame.
+- Panels no longer cache themselves as images (`setBufferedToImage`), the usual
+  JUCE suspect for the flicker seen after moving a plugin window to another
+  display.
+- The plug-in list no longer shows `FULL` only after opening the window: the
+  fullscreen toggle moved from the spectrum corner into the button rail.
+- CI: pushes to main build Linux and Windows only (macOS is billed x10 and stays
+  on pull requests and releases), and both workflows cache the compiler.
+
 ## 1.3.8
 
 - The waterfall's "older ↑ 12.0 s" label no longer renders as "â†‘". The arrow is
