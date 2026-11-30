@@ -24,6 +24,7 @@ DOWNLOAD_TABLE = """### Download
 | Windows 10/11 (64-bit) | `LudensScope-windows.exe` — VST3, CLAP, AAX, standalone |
 | macOS (universal, Apple Silicon native) | `LudensScope-macos.pkg` — VST3, AU, CLAP, AAX, standalone |
 | Linux x86_64 | `LudensScope-linux.deb` — VST3, CLAP, standalone |
+| Linux arm64 (Raspberry Pi 5, ARM desktops and servers) | `LudensScope-linux-arm64.deb` — VST3, CLAP, standalone |
 
 Every file is listed in `SHA256SUMS.txt`. AAX ships unsigned by PACE, so Pro Tools will not load it without Avid/PACE signing — VST3, AU, CLAP and the standalone app are unaffected.
 """

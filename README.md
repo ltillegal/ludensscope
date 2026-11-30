@@ -245,7 +245,8 @@ the VU reads average loudness, not peaks - use TRUE PEAK for peaks.
 
 ## Install from a release
 
-- Linux: `sudo apt install ./LudensScope-linux.deb` — VST3 to `/usr/lib/vst3`,
+- Linux: `sudo apt install ./LudensScope-linux.deb` (or `LudensScope-linux-arm64.deb`
+  on Raspberry Pi 5 and other arm64 machines) — VST3 to `/usr/lib/vst3`,
   CLAP to `/usr/lib/clap`, standalone app in the menu (`ludensscope`).
 - macOS: `LudensScope-macos.pkg` — VST3/AU/CLAP to `/Library/Audio/Plug-Ins`,
   AAX to `/Library/Application Support/Avid/Audio/Plug-Ins`, the app to `/Applications`.

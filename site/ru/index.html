@@ -27,7 +27,7 @@
   "description": "Стерео-анализатор для VST3, AU, CLAP и AAX: спектр, громкость BS.1770, четыре слота референса, gain staging и стрелочный VU. Lite бесплатно, PRO €19.",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Windows, macOS, Linux",
-  "softwareVersion": "1.3.6",
+  "softwareVersion": "1.3.7",
   "url": "https://ludensscope.com/ru/",
   "offers": [
     { "@type": "Offer", "name": "Lite", "price": "0", "priceCurrency": "EUR", "availability": "https://schema.org/InStock" },
@@ -95,7 +95,7 @@
         <div class="window">
           <div class="window-bar">
             <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <em>LudensScope <span class="js-version">v1.3.6</span></em>
+            <em>LudensScope <span class="js-version">v1.3.7</span></em>
           </div>
           <video autoplay muted loop playsinline preload="metadata" poster="../assets/ui-preview.jpg" width="848" height="560" aria-label="Анимированный предпросмотр интерфейса LudensScope: циклическая смена семи палитр">
             <source src="../assets/preview-themes.webm" type="video/webm">
@@ -250,7 +250,7 @@
         <a class="download reveal" href="https://github.com/ltillegal/ludensscope/releases/latest/download/LudensScope-linux.deb" target="_blank" rel="noopener">
           <span class="os">Linux</span>
           <span class="file">.deb</span>
-          <span class="path">VST3 + CLAP, приложение в меню</span>
+          <span class="path">VST3 + CLAP, приложение в меню (x86_64)</span>
           <span class="dl"><span>Скачать Lite</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"></path></svg></span>
         </a>
         <a class="download reveal" href="https://github.com/ltillegal/ludensscope/releases/latest/download/LudensScope-macos.pkg" target="_blank" rel="noopener">
@@ -267,10 +267,11 @@
         </a>
       </div>
 
-      <p class="fine reveal">Прямые ссылки на последний релиз. Все версии и SHA256SUMS — <a href="https://github.com/ltillegal/ludensscope/releases">на GitHub</a>.</p>
+      <p class="fine reveal">Прямые ссылки на последний релиз; на ARM-машинах ставьте <a href="https://github.com/ltillegal/ludensscope/releases/latest/download/LudensScope-linux-arm64.deb">LudensScope-linux-arm64.deb</a>. Все версии и SHA256SUMS — <a href="https://github.com/ltillegal/ludensscope/releases">на GitHub</a>.</p>
       <div class="updates reveal" id="updates">
         <p class="updates-title">Последние обновления</p>
         <ul>
+          <li><span class="ver">1.3.7</span><span class="date">30 ноя 2026</span><span class="what">Пакет arm64 для Linux (Raspberry Pi 5); .deb ставится и на Debian 12</span></li>
           <li><span class="ver">1.3.6</span><span class="date">30 ноя 2026</span><span class="what">Битое или усечённое состояние проекта отклоняется, а не восстанавливается наполовину</span></li>
           <li><span class="ver">1.3.5</span><span class="date">30 ноя 2026</span><span class="what">Кнопка полноэкранного FFT теперь видна; осциллограф показывает все 3,2 с</span></li>
           <li><span class="ver">1.3.4</span><span class="date">28 ноя 2026</span><span class="what">Установщик macOS больше не переносит бандл AAX</span></li>

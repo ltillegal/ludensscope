@@ -226,7 +226,8 @@ overshoot. Входное сглаживание — 40/80/150 мс (`OPTIONS �
 
 ## Установка из релиза
 
-- Linux: `sudo apt install ./LudensScope-linux.deb` — VST3 в `/usr/lib/vst3`,
+- Linux: `sudo apt install ./LudensScope-linux.deb` (на Raspberry Pi 5 и других
+  arm64-машинах — `LudensScope-linux-arm64.deb`) — VST3 в `/usr/lib/vst3`,
   CLAP в `/usr/lib/clap`, standalone в меню приложений (`ludensscope`).
 - macOS: `LudensScope-macos.pkg` — VST3/AU/CLAP в `/Library/Audio/Plug-Ins`,
   AAX в `/Library/Application Support/Avid/Audio/Plug-Ins`, приложение в `/Applications`.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.7
+
+- Linux now ships an arm64 package next to x86_64: `LudensScope-linux-arm64.deb`
+  runs on a Raspberry Pi 5, ARM desktops and ARM servers, with the same VST3,
+  CLAP and standalone build. Both .deb files come from
+  `scripts/package-linux.sh`, which takes the Debian Architecture field from the
+  machine that built it — the old step always wrote `amd64`, so a package built
+  on arm64 would have been refused as "wrong architecture".
+- The Linux packages are built on Ubuntu 22.04 instead of 24.04, lowering the
+  glibc floor to 2.35: the .deb now installs on Debian 12, Raspberry Pi OS and
+  Ubuntu 22.04, not only on 24.04 and newer.
+
 ## 1.3.6
 
 - A truncated or half-written project is rejected before anything is restored.

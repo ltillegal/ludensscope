@@ -25,8 +25,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # 22.04 on both Linux images: it sets the glibc floor the .deb needs
+          # to run on Debian 12 / Raspberry Pi OS and Ubuntu 22.04.
+          - os: ubuntu-22.04
             name: linux
+          - os: ubuntu-22.04-arm
+            name: linux-arm64
           - os: macos-latest
             name: macos
           - os: windows-latest
@@ -59,6 +63,15 @@ jobs:
       - name: Test UI snapshot (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a ctest --test-dir build --output-on-failure -C Release -R "^ui_snapshot$"
+
+      - name: Package smoke test (.deb)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p build-artifacts
+          scripts/package-linux.sh "0.0.0-ci" build-artifacts build
+          deb=$(ls build-artifacts/*.deb)
+          echo "$deb: $(dpkg-deb -f "$deb" Architecture)"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "$(dpkg --print-architecture)"
 
       - name: Upload artefacts
         uses: actions/upload-artifact@v4
