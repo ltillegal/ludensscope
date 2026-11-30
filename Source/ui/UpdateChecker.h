@@ -28,7 +28,7 @@ struct UpdateInfo
 inline juce::String readUrlTextWithTimeout (const juce::URL& url, int timeoutMs)
 {
     juce::WebInputStream web (url, false);
-    web.withConnectionTimeout (2000);
+    web.withConnectionTimeout (juce::jmax (1, timeoutMs));
     web.withExtraHeaders ("User-Agent: LudensScope\r\n"
                           "Accept: application/vnd.github+json");
 
@@ -36,10 +36,9 @@ inline juce::String readUrlTextWithTimeout (const juce::URL& url, int timeoutMs)
         return {};
 
    #if JUCE_LINUX
-    // curl's WebInputStream::cancel() is not safe from another thread on
-    // Linux; the detached check thread may stay blocked, but the editor is
-    // never affected.
-    juce::ignoreUnused (timeoutMs);
+    // On Linux JUCE's curl backend also applies the timeout as a low-speed
+    // limit, so readEntireStreamAsString() cannot wait forever. Calling
+    // cancel() from another thread is not safe here.
     return web.readEntireStreamAsString();
    #else
     std::atomic<bool> finished { false };
@@ -317,14 +316,37 @@ public:
             return;
         }
 
-        dest.deleteFile();
+        // Keep the old installer until the new one is in place: deleting dest
+        // first would lose the working package if the move failed.
+        const juce::File replacement (dest.getSiblingFile (dest.getFileName() + ".new"));
+        const juce::File backup (dest.getSiblingFile (dest.getFileName() + ".old"));
+        replacement.deleteFile();
+        backup.deleteFile();
 
-        if (! temp.moveFileTo (dest))
+        if (! temp.moveFileTo (replacement))
         {
             message = "Could not save to " + dest.getFullPathName();
             return;
         }
 
+        if (dest.exists() && ! dest.moveFileTo (backup))
+        {
+            replacement.deleteFile();
+            message = "Could not replace " + dest.getFullPathName();
+            return;
+        }
+
+        if (! replacement.moveFileTo (dest))
+        {
+            if (backup.exists())
+                backup.moveFileTo (dest);
+
+            replacement.deleteFile();
+            message = "Could not save to " + dest.getFullPathName();
+            return;
+        }
+
+        backup.deleteFile();
         succeeded = true;
         message = dest.getFullPathName();
     }

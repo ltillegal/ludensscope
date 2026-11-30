@@ -3,6 +3,9 @@
 #include <juce_core/juce_core.h>
 #include <juce_graphics/juce_graphics.h>
 
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -160,21 +163,25 @@ public:
 private:
     static float flipY (float y) { return pageHeight - y; }
 
+    // PDF numbers always use '.' as the decimal separator, independently of
+    // the application's locale.
     static std::string num (float value)
     {
-        char buffer[32];
-        std::snprintf (buffer, sizeof (buffer), "%.2f", value);
-        return buffer;
+        std::ostringstream out;
+        out.imbue (std::locale::classic());
+        out << std::fixed << std::setprecision (2) << value;
+        return out.str();
     }
 
     static std::string colourString (juce::Colour colour)
     {
-        char buffer[64];
-        std::snprintf (buffer, sizeof (buffer), "%.3f %.3f %.3f",
-                       (float) colour.getRed() / 255.0f,
-                       (float) colour.getGreen() / 255.0f,
-                       (float) colour.getBlue() / 255.0f);
-        return buffer;
+        std::ostringstream out;
+        out.imbue (std::locale::classic());
+        out << std::fixed << std::setprecision (3)
+            << (float) colour.getRed() / 255.0f << ' '
+            << (float) colour.getGreen() / 255.0f << ' '
+            << (float) colour.getBlue() / 255.0f;
+        return out.str();
     }
 
     // WinAnsi-safe: keep printable ASCII, map the usual typographic characters,

@@ -3155,20 +3155,26 @@ void LudensScopeEditor::toggleSystemAudio()
     // something is happening instead of a frozen window.
     juce::MouseCursor::showWaitCursor();
 
+    juce::Component::SafePointer<LudensScopeEditor> safe (this);
+
     const bool started = systemCapture.start (rate,
-        [this] (const float* left, const float* right, int frames)
+        [safe] (const float* left, const float* right, int frames)
         {
-            if (frames <= 0 || frames > captureBuffer.getNumSamples())
+            auto* editor = safe.getComponent();
+
+            if (editor == nullptr || frames <= 0
+                || frames > editor->captureBuffer.getNumSamples())
                 return;
 
-            std::memcpy (captureBuffer.getWritePointer (0), left,
+            std::memcpy (editor->captureBuffer.getWritePointer (0), left,
                          sizeof (float) * (size_t) frames);
-            std::memcpy (captureBuffer.getWritePointer (1), right,
+            std::memcpy (editor->captureBuffer.getWritePointer (1), right,
                          sizeof (float) * (size_t) frames);
 
-            juce::AudioBuffer<float> view (captureBuffer.getArrayOfWritePointers(), 2, frames);
-            captureMidi.clear();
-            processor.processBlock (view, captureMidi);
+            juce::AudioBuffer<float> view (editor->captureBuffer.getArrayOfWritePointers(),
+                                           2, frames);
+            editor->captureMidi.clear();
+            editor->processor.processBlock (view, editor->captureMidi);
         }, error);
 
     juce::MouseCursor::hideWaitCursor();

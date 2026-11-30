@@ -1429,6 +1429,30 @@ int main (int argc, char** argv)
     std::printf ("snapshot state round-trip: %s\n",
                  snapshotPersisted && settingsPersisted && viewPersisted ? "ok" : "FAIL");
 
+    // A truncated project must be rejected as a whole, not restored with
+    // zeros for the fields that were cut off.
+    bool truncatedStateRejected = true;
+    const int fullStateSize = (int) projectState.getSize();
+
+    for (int cut = 0; cut < fullStateSize; ++cut)
+    {
+        LudensScopeProcessor probe;
+        probe.setStateInformation (projectState.getData(), cut);
+
+        const bool untouched = probe.getViewSettings().guidesEnabled == 0
+            && probe.getFftSettings().fftSize == 4096
+            && probe.snapshotGeneration() == 0;
+
+        if (! untouched)
+        {
+            truncatedStateRejected = false;
+            break;
+        }
+    }
+
+    std::printf ("truncated project state rejection: %s\n",
+                 truncatedStateRejected ? "ok" : "FAIL");
+
     // The transport envelope should have been built from the reference.
     const auto& waveform = processor.referenceWaveform();
     float waveformEnergy = 0.0f;
@@ -1594,7 +1618,7 @@ int main (int argc, char** argv)
     const bool liteLayoutOk = testLiteLayout (argc > 1);
 
     return clipped == 2 && undoOk && referenceOk && gainOk && seekOk
-           && snapshotPersisted && settingsPersisted
+           && snapshotPersisted && settingsPersisted && truncatedStateRejected
            && sourceOk
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk

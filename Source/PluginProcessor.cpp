@@ -8,6 +8,147 @@ namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
     constexpr int snapshotVersion = 18;
+
+    // Validates the whole serialized state before setStateInformation() touches
+    // any processor state. JUCE's InputStream returns zeros for short reads, so
+    // without this a truncated project is silently restored with defaults.
+    class StateByteReader
+    {
+    public:
+        StateByteReader (const void* data, int size) noexcept
+            : bytes (static_cast<const unsigned char*> (data)), length (size)
+        {
+        }
+
+        bool skip (int count) noexcept
+        {
+            if (count < 0 || position + count > length)
+                return false;
+
+            position += count;
+            return true;
+        }
+
+        bool readBool (bool& value) noexcept
+        {
+            if (! skip (1))
+                return false;
+
+            value = bytes[position - 1] != 0;
+            return true;
+        }
+
+        bool skipString() noexcept
+        {
+            while (position < length)
+            {
+                if (bytes[position++] == 0)
+                    return true;
+            }
+
+            return false;
+        }
+
+    private:
+        const unsigned char* bytes = nullptr;
+        int length = 0;
+        int position = 0;
+    };
+
+    bool stateHasAllFields (const void* data, int sizeInBytes, int version, int slots)
+    {
+        StateByteReader reader (data, sizeInBytes);
+
+        if (! reader.skip (20))
+            return false;
+
+        for (int slot = 0; slot < slots; ++slot)
+        {
+            bool filled = false;
+
+            if (! reader.readBool (filled))
+                return false;
+
+            if (filled && ! reader.skip ((int) (sizeof (float)
+                                                * (size_t) LudensScopeProcessor::snapshotBins)))
+                return false;
+        }
+
+        if (version >= 2 && ! reader.skip (16)) // fft size, timing, window, tilt
+            return false;
+
+        if (version >= 3 && ! reader.skip (4))  // smoothing
+            return false;
+
+        if (version >= 4 && ! reader.skip (8))  // overlap, note grid
+            return false;
+
+        if (version >= 5)
+        {
+            if (! reader.skip (48))            // twelve four-byte view fields
+                return false;
+
+            if (version >= 7 && ! reader.skip (4))
+                return false;
+
+            if (version >= 9 && ! reader.skipString())
+                return false;
+
+            if (version >= 10 && ! reader.skip (8))
+                return false;
+
+            if (version >= 11 && version <= 12 && ! reader.skip (4))
+                return false;
+
+            if (version >= 12 && ! reader.skip (4))
+                return false;
+
+            if (version >= 14 && ! reader.skip (8))
+                return false;
+
+            if (version >= 15 && ! reader.skip (4))
+                return false;
+
+            if (version >= 16 && ! reader.skip (4))
+                return false;
+
+            if (version >= 17 && ! reader.skip (4))
+                return false;
+
+            if (version >= 18 && ! reader.skip (4))
+                return false;
+        }
+
+        if (version >= 8)
+        {
+            if (! reader.skip (4))             // active reference slot
+                return false;
+
+            const int referenceSlotsToRead = version >= 10
+                                                 ? LudensScopeProcessor::referenceSlotCount
+                                                 : 2;
+
+            for (int slot = 0; slot < referenceSlotsToRead; ++slot)
+            {
+                if (! reader.skipString())
+                    return false;
+
+                // valid flag, 512 curve floats, lufs and three doubles.
+                if (! reader.skip (1 + 512 * 4 + 4 + 8 + 8 + 8))
+                    return false;
+            }
+        }
+        else if (version >= 6)
+        {
+            if (! reader.skipString())
+                return false;
+
+            if (! reader.skip (1 + 512 * 4 + 4 + 8 + 8 + 8))
+                return false;
+        }
+
+        return true;
+    }
 }
 
 LudensScopeProcessor::LudensScopeProcessor()
@@ -466,8 +607,9 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     }
 
 
-    // Reference player / A-B. Analysis above always sees the dry input; only
-    // the outgoing audio is replaced while the reference is audible.
+    // Reference player / A-B. With REF monitoring the reference mix replaces
+    // the input before analysis, so the analysers and FIFO see the reference;
+    // the UI handles the visible A/B comparison.
     bool mirrorHostPlaying = false;
 
     if (referenceMirror.load (std::memory_order_relaxed))
@@ -850,8 +992,9 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
     const int selected = stream.readInt();
 
     if (magic != snapshotMagic
-        || (version < 1 || version > 18)
-        || slots != snapshotSlots || bins != snapshotBins)
+        || (version < 1 || version > snapshotVersion)
+        || slots != snapshotSlots || bins != snapshotBins
+        || ! stateHasAllFields (data, sizeInBytes, version, slots))
         return;
 
     clearSnapshots();

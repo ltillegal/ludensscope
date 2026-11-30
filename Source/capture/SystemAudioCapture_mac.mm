@@ -8,28 +8,51 @@
 #import <CoreGraphics/CoreGraphics.h>
 
 #include <atomic>
+#include <memory>
+#include <mutex>
 #include <vector>
 
 namespace
 {
-    // Trampoline so the Objective-C output object can reach the C++ callback
-    // without knowing anything about std::function.
-    using Deliver = void (*) (void*, const float*, const float*, int);
-
-    void deliverAudio (void* context, const float* left, const float* right, int frames)
+    // Shared by the capture object and SystemAudioCapture so a callback already
+    // queued on the sample handler queue cannot outlive the C++ object.
+    struct CallbackState
     {
-        auto* callback = static_cast<SystemAudioCapture::Callback*> (context);
+        std::mutex mutex;
+        SystemAudioCapture::Callback callback;
+        bool active = true;
+    };
 
-        if (callback != nullptr && *callback)
-            (*callback) (left, right, frames);
+    using Deliver = void (*) (CallbackState*, const float*, const float*, int);
+
+    void deliverAudio (CallbackState* state, const float* left, const float* right, int frames)
+    {
+        if (state == nullptr)
+            return;
+
+        SystemAudioCapture::Callback callbackCopy;
+
+        {
+            std::lock_guard<std::mutex> lock (state->mutex);
+
+            if (! state->active)
+                return;
+
+            callbackCopy = state->callback;
+        }
+
+        if (callbackCopy)
+            callbackCopy (left, right, frames);
     }
+
+    char kCaptureQueueKey = 0;
 }
 
 @interface LudensScopeSystemAudioOutput : NSObject <SCStreamOutput>
 {
 @public
     Deliver deliver;
-    void* context;
+    std::shared_ptr<CallbackState> state;
     std::vector<float> leftScratch;
     std::vector<float> rightScratch;
 }
@@ -43,7 +66,10 @@ namespace
 {
     juce::ignoreUnused (stream);
 
-    if (type != SCStreamOutputTypeAudio || deliver == nullptr || context == nullptr)
+    const Deliver deliverFn = deliver;
+    const auto callbackState = state;
+
+    if (type != SCStreamOutputTypeAudio || deliverFn == nullptr || callbackState == nullptr)
         return;
 
     CMFormatDescriptionRef format = CMSampleBufferGetFormatDescription (sampleBuffer);
@@ -111,7 +137,7 @@ namespace
         }
 
         if (left != nullptr)
-            deliver (context, left, right != nullptr ? right : left, frames);
+            deliverFn (callbackState.get(), left, right != nullptr ? right : left, frames);
     }
 
     if (block != nullptr)
@@ -124,10 +150,11 @@ namespace
 
 struct SystemAudioCapture::Impl
 {
-    Callback callback;
+    std::shared_ptr<CallbackState> state;
 
     LudensScopeSystemAudioOutput* output = nil;
     SCStream* stream = nil;
+    dispatch_queue_t queue = nullptr;
     bool running = false;
 };
 
@@ -197,10 +224,12 @@ bool SystemAudioCapture::start (double sampleRate, Callback callbackIn, juce::St
             }
         }
 
-        impl->callback = std::move (callbackIn);
+        auto callbackState = std::make_shared<CallbackState>();
+        callbackState->callback = std::move (callbackIn);
+        impl->state = callbackState;
 
         auto* output = [[LudensScopeSystemAudioOutput alloc] init];
-        output->context = &impl->callback;
+        output->state = callbackState;
         output->deliver = deliverAudio;
 
         __block SCShareableContent* content = nil;
@@ -271,6 +300,8 @@ bool SystemAudioCapture::start (double sampleRate, Callback callbackIn, juce::St
 
         dispatch_queue_t queue = dispatch_queue_create ("ludensscope.systemaudio",
                                                         DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_set_specific (queue, &kCaptureQueueKey, &kCaptureQueueKey, nullptr);
+        impl->queue = queue;
         NSError* addError = nil;
 
         if (! [stream addStreamOutput: output
@@ -316,10 +347,30 @@ bool SystemAudioCapture::start (double sampleRate, Callback callbackIn, juce::St
 
 void SystemAudioCapture::stop()
 {
-    if (impl == nullptr || ! impl->running)
+    if (impl == nullptr)
         return;
 
+    if (auto state = impl->state)
+    {
+        std::lock_guard<std::mutex> lock (state->mutex);
+        state->active = false;
+        state->callback = nullptr;
+    }
+
+    if (! impl->running)
+    {
+        impl->state.reset();
+        impl->queue = nullptr;
+        return;
+    }
+
     impl->running = false;
+
+    // Keep local strong references so releasing the impl fields cannot
+    // deallocate an object whose method is still on the stack.
+    LudensScopeSystemAudioOutput* outputToRelease = impl->output;
+    SCStream* streamToRelease = impl->stream;
+    juce::ignoreUnused (outputToRelease, streamToRelease);
 
     if (@available (macOS 13.0, *))
     {
@@ -331,11 +382,18 @@ void SystemAudioCapture::stop()
             dispatch_semaphore_wait (semaphore,
                                      dispatch_time (DISPATCH_TIME_NOW, 5ll * NSEC_PER_SEC));
         }
+
+        // Drain sample handlers that were already queued. The shared state is
+        // inactive now, so any callback that slips through is a no-op.
+        if (impl->queue != nullptr
+            && dispatch_get_specific (&kCaptureQueueKey) != &kCaptureQueueKey)
+            dispatch_sync (impl->queue, ^{});
     }
 
     impl->stream = nil;
     impl->output = nil;
-    impl->callback = nullptr;
+    impl->state.reset();
+    impl->queue = nullptr;
 }
 
 bool SystemAudioCapture::isRunning() const noexcept
