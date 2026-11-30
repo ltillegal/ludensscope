@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.6
+
+- A truncated or half-written project is rejected before anything is restored.
+  JUCE streams hand back zeros past the end, so a partial state used to load the
+  snapshots it could read and quietly fill the rest with defaults. The whole
+  layout is now validated first, the processor is left untouched on a mismatch,
+  and the rejection is logged once for support.
+- Downloading an update no longer deletes the working installer before the new
+  one is in place, and the update check honours its timeout on Linux as well.
+- PDF reports always format numbers with the classic locale, so a decimal comma
+  from the system locale can no longer end up inside the page content.
+- System audio callbacks are shut down safely: the capture queue is drained when
+  capture stops, and a callback that was already queued finds an inactive state
+  instead of reaching into a closed editor.
+- The UI snapshot test feeds every possible truncation of a project state and
+  checks that the processor stays byte-identical to a pristine one.
+
 ## 1.3.5
 
 - The fullscreen FFT button is actually visible now. It was a 1 px square at

@@ -1430,28 +1430,38 @@ int main (int argc, char** argv)
                  snapshotPersisted && settingsPersisted && viewPersisted ? "ok" : "FAIL");
 
     // A truncated project must be rejected as a whole, not restored with
-    // zeros for the fields that were cut off.
+    // zeros for the fields that were cut off. Rejection leaves the processor
+    // untouched, so one processor instance is reused and its serialized state
+    // must stay byte-identical to the pristine one for every prefix.
+    LudensScopeProcessor stateProbe;
+    juce::MemoryBlock pristineState;
+    stateProbe.getStateInformation (pristineState);
+
     bool truncatedStateRejected = true;
+    int rejectedCut = -1;
     const int fullStateSize = (int) projectState.getSize();
 
     for (int cut = 0; cut < fullStateSize; ++cut)
     {
-        LudensScopeProcessor probe;
-        probe.setStateInformation (projectState.getData(), cut);
+        stateProbe.setStateInformation (projectState.getData(), cut);
 
-        const bool untouched = probe.getViewSettings().guidesEnabled == 0
-            && probe.getFftSettings().fftSize == 4096
-            && probe.snapshotGeneration() == 0;
+        juce::MemoryBlock stateAfterCut;
+        stateProbe.getStateInformation (stateAfterCut);
 
-        if (! untouched)
+        if (stateAfterCut != pristineState)
         {
             truncatedStateRejected = false;
+            rejectedCut = cut;
             break;
         }
     }
 
-    std::printf ("truncated project state rejection: %s\n",
-                 truncatedStateRejected ? "ok" : "FAIL");
+    if (! truncatedStateRejected)
+        std::printf ("truncated project state: a %d/%d byte prefix was applied to the processor\n",
+                     rejectedCut, fullStateSize);
+
+    std::printf ("truncated project state rejection: %s (%d prefixes)\n",
+                 truncatedStateRejected ? "ok" : "FAIL", fullStateSize);
 
     // The transport envelope should have been built from the reference.
     const auto& waveform = processor.referenceWaveform();

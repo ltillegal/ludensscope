@@ -9,6 +9,15 @@ namespace
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
     constexpr int snapshotVersion = 18;
 
+    // One serialized reference slot is a path, the valid flag, the curve, the
+    // LUFS figure and three doubles. Keep this next to the reader so a change in
+    // LudensScopeProcessor::ReferenceSlotInfo is a one-line edit here.
+    constexpr int referenceCurveFloats = 512;
+    constexpr int referenceSlotBytes = 1
+                                      + referenceCurveFloats * (int) sizeof (float)
+                                      + (int) sizeof (float)
+                                      + 3 * (int) sizeof (double);
+
     // Validates the whole serialized state before setStateInformation() touches
     // any processor state. JUCE's InputStream returns zeros for short reads, so
     // without this a truncated project is silently restored with defaults.
@@ -49,11 +58,25 @@ namespace
             return false;
         }
 
+        bool atEnd() const noexcept { return position == length; }
+
     private:
         const unsigned char* bytes = nullptr;
         int length = 0;
         int position = 0;
     };
+
+    void logRejectedState (int version, int sizeInBytes)
+    {
+        static std::atomic<bool> logged { false };
+
+        if (logged.exchange (true, std::memory_order_relaxed))
+            return;
+
+        juce::Logger::writeToLog ("LudensScope: project state ignored (version "
+                                  + juce::String (version) + ", "
+                                  + juce::String (sizeInBytes) + " bytes)");
+    }
 
     bool stateHasAllFields (const void* data, int sizeInBytes, int version, int slots)
     {
@@ -133,8 +156,7 @@ namespace
                 if (! reader.skipString())
                     return false;
 
-                // valid flag, 512 curve floats, lufs and three doubles.
-                if (! reader.skip (1 + 512 * 4 + 4 + 8 + 8 + 8))
+                if (! reader.skip (referenceSlotBytes))
                     return false;
             }
         }
@@ -143,9 +165,19 @@ namespace
             if (! reader.skipString())
                 return false;
 
-            if (! reader.skip (1 + 512 * 4 + 4 + 8 + 8 + 8))
+            if (! reader.skip (referenceSlotBytes))
                 return false;
         }
+
+        // The check above must be exhaustive for the layouts this build writes.
+        // A field added to getStateInformation() but forgotten here would leave
+        // its bytes unvalidated, and a project truncated inside it would again
+        // come back with zeros. For those versions any leftover byte is a
+        // mismatch, which turns a forgotten field into a loud failure in the
+        // round-trip test instead of a silent one in the field. Older layouts
+        // are validated by the version gates above only.
+        if (version >= snapshotVersion)
+            return reader.atEnd();
 
         return true;
     }
@@ -995,7 +1027,10 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
         || (version < 1 || version > snapshotVersion)
         || slots != snapshotSlots || bins != snapshotBins
         || ! stateHasAllFields (data, sizeInBytes, version, slots))
+    {
+        logRejectedState (version, sizeInBytes);
         return;
+    }
 
     clearSnapshots();
 
