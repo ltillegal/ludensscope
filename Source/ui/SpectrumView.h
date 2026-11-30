@@ -535,11 +535,6 @@ public:
             const float y = yFor (db);
             g.setColour (theme::grid);
             g.drawHorizontalLine ((int) std::round (y), plot.getX(), plot.getRight());
-
-            g.setColour (theme::textDim);
-            g.drawText (juce::String ((int) db),
-                        juce::Rectangle<float> (plot.getRight() + 5.0f, y - 6.0f, 24.0f, 12.0f),
-                        juce::Justification::centredLeft);
         }
 
         const float multipliers[] = { 1.0f, 2.0f, 5.0f };
@@ -559,11 +554,6 @@ public:
 
                 g.setColour (theme::grid);
                 g.drawVerticalLine ((int) std::round (x), plot.getY(), plot.getBottom());
-
-                g.setColour (theme::textDim);
-                g.drawText (formatHzShort (hz),
-                            juce::Rectangle<float> (x - 16.0f, plot.getBottom() + 1.0f, 32.0f, 12.0f),
-                            juce::Justification::centred);
             }
         }
 
@@ -972,6 +962,40 @@ public:
         }
 
         g.restoreState();
+
+        // The axis labels sit outside the plot rectangle, so they have to be
+        // drawn after the rounded-corner clip is released. Drawn inside it they
+        // were clipped away, which left the right and bottom margins empty.
+        g.setFont (theme::detailFont (9.0f, uiScale));
+        g.setColour (theme::textDim);
+
+        for (float db = maxDb; db >= minDb; db -= 12.0f)
+        {
+            const float y = yFor (db);
+            g.drawText (juce::String ((int) db),
+                        juce::Rectangle<float> (plot.getRight() + 5.0f, y - 6.0f, 24.0f, 12.0f),
+                        juce::Justification::centredLeft);
+        }
+
+        const float axisMultipliers[] = { 1.0f, 2.0f, 5.0f };
+
+        for (int decade = 1; decade <= 5; ++decade)
+        {
+            const float base = std::pow (10.0f, (float) decade);
+
+            for (const float multiplier : axisMultipliers)
+            {
+                const float hz = multiplier * base;
+
+                if (hz < rangeLow * 0.999f || hz > rangeHigh * 1.001f)
+                    continue;
+
+                const float x = xFor (fractionForHz (hz));
+                g.drawText (formatHzShort (hz),
+                            juce::Rectangle<float> (x - 16.0f, plot.getBottom() + 1.0f, 32.0f, 12.0f),
+                            juce::Justification::centred);
+            }
+        }
 
         if (cursorActive && plot.contains (cursorPosition))
         {
