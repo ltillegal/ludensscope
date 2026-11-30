@@ -142,7 +142,9 @@ inline void ReferenceStrip::resized()
     auto b = getLocalBounds().toFloat().reduced (10.0f * s, 6.0f * s);
     auto right = b.removeFromRight (230.0f * s);
 
-    waveArea = b.withTrimmedTop (2.0f * s).withTrimmedBottom (12.0f * s);
+    // Symmetric margins: the block sat high in the strip because only the bottom
+    // reserved room for the time row, leaving more empty space below than above.
+    waveArea = b.withTrimmedTop (12.0f * s).withTrimmedBottom (12.0f * s);
 
     auto row = right.removeFromTop (30.0f * s);
     const float btnW = 42.0f * s;
