@@ -971,9 +971,13 @@ public:
         for (float db = maxDb; db >= minDb; db -= 12.0f)
         {
             const float y = yFor (db);
+            // Centred in the narrow gutter: left-aligned labels left a band of
+            // empty space between the digits and the frame, right-aligned moved
+            // it between the plot and the digits.
             g.drawText (juce::String ((int) db),
-                        juce::Rectangle<float> (plot.getRight() + 5.0f, y - 6.0f, 24.0f, 12.0f),
-                        juce::Justification::centredLeft);
+                        juce::Rectangle<float> (plot.getRight(), y - 6.0f,
+                                                getWidth() - 12.0f - plot.getRight(), 12.0f),
+                        juce::Justification::centred);
         }
 
         const float axisMultipliers[] = { 1.0f, 2.0f, 5.0f };
@@ -1142,7 +1146,7 @@ private:
             .reduced (12.0f)
             .withTrimmedTop (16.0f)
             .withTrimmedBottom (14.0f)
-            .withTrimmedRight (30.0f);
+            .withTrimmedRight (24.0f);
     }
 
     // Hit areas must be valid before the first paint, otherwise the first

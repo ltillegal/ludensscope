@@ -182,7 +182,15 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     {
         const int columns = (int) state.waveform.size() / 2;
         const float midY = waveArea.getCentreY();
-        const float amp = waveArea.getHeight() * 0.44f;
+        // Scale the envelope to its own peak and use the whole block: a quiet
+        // reference used to draw as a thin line in the middle of a tall frame.
+        float peak = 0.0f;
+
+        for (const float value : state.waveform)
+            peak = juce::jmax (peak, std::abs (value));
+
+        const float norm = peak > 1.0e-4f ? 1.0f / peak : 0.0f;
+        const float amp = waveArea.getHeight() * 0.5f;
 
         g.setColour (theme::textDim.withAlpha (0.2f));
         g.drawHorizontalLine ((int) midY, waveArea.getX(), waveArea.getRight());
@@ -195,8 +203,8 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
             const float low = state.waveform[(size_t) (c * 2)];
             const float high = state.waveform[(size_t) (c * 2 + 1)];
             g.drawVerticalLine ((int) waveArea.getX() + x,
-                                midY - juce::jmax (0.0f, high) * amp,
-                                midY - juce::jmin (0.0f, low) * amp);
+                                midY - juce::jmax (0.0f, high * norm) * amp,
+                                midY - juce::jmin (0.0f, low * norm) * amp);
         }
 
         const float loopX = xAtTime (state.loopStart);
