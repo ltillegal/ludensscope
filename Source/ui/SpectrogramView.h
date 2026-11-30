@@ -191,13 +191,8 @@ public:
         g.drawFittedText ("WATERFALL", titleLeft.toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.65f);
 
-        g.setFont (theme::detailFont (9.0f, uiScale));
-        // fromUTF8, not a bare literal: String(const char*) decodes the bytes as
-        // Latin-1, so the arrow used to be drawn as "â†‘".
-        const juce::String historyLabel = juce::String::fromUTF8 ("older \xe2\x86\x91  ")
-                                          + juce::String (historySeconds(), 1) + " s";
-        g.drawFittedText (historyLabel,
-                          titleRow.toNearestInt(), juce::Justification::centredRight, 1, 0.6f);
+        // The "older <arrow> 12.0 s" readout is gone: it needed a translation
+        // to mean anything, and the depth is set from OPTIONS -> Waterfall.
 
         const auto plot = plotBounds();
 
@@ -257,11 +252,6 @@ private:
 
         return levelsDb[(size_t) b0]
                + mix * (levelsDb[(size_t) b1] - levelsDb[(size_t) b0]);
-    }
-
-    double historySeconds() const noexcept
-    {
-        return historySecondsFor (pushDivider);
     }
 
     juce::Rectangle<float> plotBounds() const
