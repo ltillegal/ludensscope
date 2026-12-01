@@ -24,6 +24,11 @@
 - Panels no longer cache themselves as images, and each panel fills its own
   rounded corners, so the corners stop showing leftover pixels from the window
   buffer after a display change.
+- The guide-zone sets are congruent now. Hip-Hop left 3-5 kHz uncovered, R&B
+  left 4-6 kHz plus two overlaps, Lo-Fi and Jazz overlapped each other and Lo-Fi
+  stopped at 16 kHz, Metal was an exact copy of Rock, and three sets started
+  above 20 Hz. Every set is a contiguous 20 Hz - 20 kHz partition and Metal has
+  its own guitar/vocal split.
 - CI: a push to main builds Linux and Windows only (macOS is billed x10 and runs
   on pull requests and releases), and both workflows cache the compiler.
 
