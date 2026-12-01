@@ -1998,7 +1998,15 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     const bool full = isFull();
 
     const auto& presets = guidePresets();
-    guidePreset = juce::jlimit (0, (int) presets.size() - 1, settings.guidePreset);
+    const int nextPreset = juce::jlimit (0, (int) presets.size() - 1, settings.guidePreset);
+
+    // A band solo belongs to the set it was started in. Loading a project (or an
+    // undo) with another set must not leave the output filtered to a range that
+    // is no longer on screen.
+    if (nextPreset != guidePreset)
+        clearGuideSolo();
+
+    guidePreset = nextPreset;
     spectrumView.setGuideZones (presets[(size_t) guidePreset].zones);
     setGuidesEnabled (settings.guidesEnabled != 0);
 
