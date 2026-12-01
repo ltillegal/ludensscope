@@ -681,7 +681,9 @@ public:
                 }
 
                 band.closeSubPath();
-                g.setColour (theme::text.withAlpha (0.055f));
+                // The stored reference follows the REF button's colour, so a
+                // theme change moves both together.
+                g.setColour (theme::accent.withAlpha (0.07f));
                 g.fillPath (band);
             }
 
@@ -701,7 +703,7 @@ public:
             juce::Path dashed;
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, referencePath, dashes, 2);
 
-            g.setColour (theme::text.withAlpha (0.65f));
+            g.setColour (theme::accent.withAlpha (0.90f));
             g.strokePath (dashed, juce::PathStrokeType (1.0f));
         }
         else if (referencePlaceholder.isNotEmpty())

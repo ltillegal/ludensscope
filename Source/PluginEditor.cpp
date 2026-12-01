@@ -712,18 +712,39 @@ void LudensScopeEditor::resized()
     {
         auto expandedArea = layOutRail (getLocalBounds().reduced (14), 0);
 
+        // PRO can keep the reference strip under the FFT; Lite has no strip at
+        // all, and the option can be switched off in OPTIONS -> Display.
+        const bool keepReference = fullscreenReference && isFull()
+                                   && referenceStrip.isVisible();
+
+        if (keepReference)
+        {
+            auto stripBand = expandedArea.removeFromBottom (stripHeight);
+            auto sourceBand = stripBand.removeFromRight (railWidth);
+            stripBand.removeFromRight (gap);
+            referenceStrip.setBounds (stripBand);
+
+            auto sourceRow = sourceBand.reduced (juce::roundToInt (2.0f * uiScale), 0);
+            const int sourceGap = juce::roundToInt (3.0f * uiScale);
+            origButton.setBounds (sourceRow.removeFromLeft ((sourceRow.getWidth() - sourceGap) / 2));
+            sourceRow.removeFromLeft (sourceGap);
+            refButton.setBounds (sourceRow);
+
+            expandedArea.removeFromBottom (gap);
+        }
+        else
+        {
+            referenceStrip.setBounds ({});
+            origButton.setBounds ({});
+            refButton.setBounds ({});
+        }
+
         spectrumView.setBounds (expandedArea);
         spectrogramView.setBounds ({});
         meterPanel.setBounds ({});
         vectorScopeView.setBounds ({});
         vuMeterView.setBounds ({});
         oscilloscopeView.setBounds ({});
-        // These sit above the spectrum in z-order. Clearing their bounds keeps
-        // the FFT alone in the window and leaves the corner hotspot clickable
-        // in fullscreen too; the normal layout below restores them.
-        referenceStrip.setBounds ({});
-        origButton.setBounds ({});
-        refButton.setBounds ({});
         themeButton.setBounds ({});
         unlockButton.setBounds ({});
         waterfallDivider = {};
@@ -1272,8 +1293,7 @@ void LudensScopeEditor::handleReferenceLoaded (const juce::File& file, int targe
     hasReferenceBand = true;
     referenceBandPath = file.getFullPathName();
     hasReference = true;
-    spectrumView.setReference (referenceDb.data(), true,
-                               referenceLow.data(), referenceHigh.data());
+    refreshReferenceCurve();
 
     processor.setReferenceAudio (std::move (analysis.audio), analysis.lufs);
     processor.clearUndo();
@@ -1387,6 +1407,7 @@ void LudensScopeEditor::showFftMenu()
 
     displayMenu.addSeparator();
     displayMenu.addItem (760, "Fullscreen FFT  (E)", true, fftExpanded);
+    displayMenu.addItem (761, "Reference in fullscreen", full, fullscreenReference);
 
     menu.addSubMenu ("Display", displayMenu);
 
@@ -1511,6 +1532,17 @@ void LudensScopeEditor::applyFftMenu (int result)
     if (result == 760)
     {
         toggleFftExpanded();
+        return;
+    }
+
+    if (result == 761)
+    {
+        fullscreenReference = ! fullscreenReference;
+
+        if (fftExpanded)
+            resized();
+
+        repaint();
         return;
     }
 
@@ -1855,6 +1887,14 @@ void LudensScopeEditor::updateReferenceGain()
         gainDb = juce::jlimit (-24.0f, 24.0f, mixLufs - referenceLufs);
 
     processor.setReferenceGainDb (gainDb);
+
+    // MATCH moves the drawn curve, not just the playback level. The offset is the
+    // same LUFS difference; redraw only when it actually moved.
+    const float previousOffset = referenceMatchOffsetDb;
+    referenceMatchOffsetDb = levelMatch ? gainDb : 0.0f;
+
+    if (std::abs (referenceMatchOffsetDb - previousOffset) > 0.1f)
+        refreshReferenceCurve();
 }
 
 void LudensScopeEditor::selectSource (bool reference)
@@ -2631,10 +2671,16 @@ void LudensScopeEditor::toggleLevelMatch()
     levelMatch = ! levelMatch;
 
     if (! levelMatch)
+    {
         processor.setReferenceGainDb (0.0f);
+        referenceMatchOffsetDb = 0.0f;
+    }
     else
+    {
         updateReferenceGain();
+    }
 
+    refreshReferenceCurve();
     saveViewSettings();
 }
 
@@ -2662,6 +2708,36 @@ void LudensScopeEditor::selectReferenceSlot (int slot)
 
     processor.switchReferenceSlot (slot);
     applyReferenceSettings();
+}
+
+void LudensScopeEditor::refreshReferenceCurve()
+{
+    if (! hasReference)
+    {
+        spectrumView.setReference (nullptr, false);
+        return;
+    }
+
+    const float offset = levelMatch ? referenceMatchOffsetDb : 0.0f;
+
+    if (std::abs (offset) < 0.01f)
+    {
+        spectrumView.setReference (referenceDb.data(), true,
+                                   hasReferenceBand ? referenceLow.data() : nullptr,
+                                   hasReferenceBand ? referenceHigh.data() : nullptr);
+        return;
+    }
+
+    for (int i = 0; i < SpectrumAnalyzer::numBins; ++i)
+    {
+        referenceDbMatched[(size_t) i] = referenceDb[(size_t) i] + offset;
+        referenceLowMatched[(size_t) i] = referenceLow[(size_t) i] + offset;
+        referenceHighMatched[(size_t) i] = referenceHigh[(size_t) i] + offset;
+    }
+
+    spectrumView.setReference (referenceDbMatched.data(), true,
+                               hasReferenceBand ? referenceLowMatched.data() : nullptr,
+                               hasReferenceBand ? referenceHighMatched.data() : nullptr);
 }
 
 void LudensScopeEditor::applyReferenceSettings()
@@ -2708,9 +2784,7 @@ void LudensScopeEditor::applyReferenceSettings()
     if (! band)
         hasReferenceBand = false;
 
-    spectrumView.setReference (referenceDb.data(), true,
-                               band ? referenceLow.data() : nullptr,
-                               band ? referenceHigh.data() : nullptr);
+    refreshReferenceCurve();
 
     if (processor.hasReferenceAudio() && processor.getReferencePath() == reference.path)
     {
