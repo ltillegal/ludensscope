@@ -434,13 +434,19 @@ public:
             }
         }
 
+        // The per-band stereo strip covers the bottom of the plot; everything
+        // drawn near the bottom edge has to sit above it.
+        const bool hasStereoStrip = showStereoField && hasStereoField;
+        const float stereoStripHeight = hasStereoStrip
+            ? juce::jlimit (6.0f, juce::jmax (6.0f, plot.getHeight() * 0.55f),
+                            juce::jlimit (18.0f, 34.0f, 30.0f * uiScale))
+            : 0.0f;
+
         // Placement guides: where the fundamental of each element usually sits.
-        if (showStereoField && hasStereoField)
+        if (hasStereoStrip)
         {
             constexpr int corrSteps = 220;
-            const float stripHeight = juce::jlimit (6.0f,
-                                                    juce::jmax (6.0f, plot.getHeight() * 0.55f),
-                                                    juce::jlimit (18.0f, 34.0f, 30.0f * uiScale));
+            const float stripHeight = stereoStripHeight;
             const auto strip = plot.withTop (plot.getBottom() - stripHeight);
 
             g.setColour (theme::bg.withAlpha (0.35f));
@@ -524,7 +530,8 @@ public:
                 g.setFont (theme::detailFont (9.0f, uiScale));
                 g.setColour (soloed ? theme::accent : theme::textDim.withAlpha (0.9f));
                 g.drawText (zone.name,
-                            juce::Rectangle<float> (x0, plot.getBottom() - 12.0f, x1 - x0, 11.0f),
+                            juce::Rectangle<float> (x0, plot.getBottom() - stereoStripHeight - 12.0f,
+                                                    x1 - x0, 11.0f),
                             juce::Justification::centred);
             }
         }
@@ -1103,14 +1110,18 @@ public:
                 + "   \xce\x94 " + (snapshotDifference >= 0.0f ? "+" : "")
                 + juce::String (snapshotDifference, 1) + " dB";
 
-            constexpr float boxWidth = 196.0f;
-            const float boxHeight = 34.0f
-                                    + (hasReference ? 12.0f : 0.0f)
-                                    + (hasSelectedSnapshot ? 12.0f : 0.0f);
+            // Scaled with the font: at 125/150 % the fixed 196 px box cut the
+            // values off with an ellipsis.
+            const float boxWidth = 196.0f * uiScale;
+            const float lineHeight = 12.0f * uiScale;
+            const float boxHeight = 34.0f * uiScale
+                                    + (hasReference ? lineHeight : 0.0f)
+                                    + (hasSelectedSnapshot ? lineHeight : 0.0f);
 
-            const float rawX = x > plot.getCentreX() ? x - boxWidth - 10.0f : x + 10.0f;
-            const float boxX = juce::jlimit (plot.getX() + 4.0f,
-                                             plot.getRight() - boxWidth - 4.0f, rawX);
+            const float gapX = 10.0f * uiScale;
+            const float rawX = x > plot.getCentreX() ? x - boxWidth - gapX : x + gapX;
+            const float boxX = juce::jlimit (plot.getX() + 4.0f * uiScale,
+                                             plot.getRight() - boxWidth - 4.0f * uiScale, rawX);
             const juce::Rectangle<float> box (boxX, plot.getY() + 48.0f * uiScale + 4.0f,
                                               boxWidth, boxHeight);
 
@@ -1119,26 +1130,26 @@ public:
             g.setColour (theme::text.withAlpha (0.14f));
             g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
 
-            auto textArea = box.reduced (7.0f, 4.0f);
+            auto textArea = box.reduced (7.0f * uiScale, 4.0f * uiScale);
 
             g.setFont (theme::detailMonoFont (10.0f, uiScale));
             g.setColour (theme::text);
-            g.drawText (line1, textArea.removeFromTop (12.0f), juce::Justification::centredLeft);
+            g.drawText (line1, textArea.removeFromTop (lineHeight), juce::Justification::centredLeft);
 
             g.setColour (theme::textDim);
-            g.drawText (line2, textArea.removeFromTop (12.0f), juce::Justification::centredLeft);
+            g.drawText (line2, textArea.removeFromTop (lineHeight), juce::Justification::centredLeft);
 
             if (hasReference)
             {
                 g.setColour (theme::text.withAlpha (0.8f));
-                g.drawText (line3, textArea.removeFromTop (12.0f),
+                g.drawText (line3, textArea.removeFromTop (lineHeight),
                             juce::Justification::centredLeft);
             }
 
             if (hasSelectedSnapshot)
             {
                 g.setColour (snapshotColour (selectedSnapshot));
-                g.drawText (snapshotLine, textArea.removeFromTop (12.0f),
+                g.drawText (snapshotLine, textArea.removeFromTop (lineHeight),
                             juce::Justification::centredLeft);
             }
         }

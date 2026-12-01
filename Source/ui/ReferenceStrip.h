@@ -217,6 +217,32 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
             bottomY[(size_t) x] = midY - low * norm * amp;
         }
 
+        // One column per pixel leaves the peak jumping between neighbouring
+        // columns on a multi-tone file, which reads as a comb. Widening the
+        // envelope by a couple of columns on each side smooths the outline the
+        // way a waveform overview in a DAW does.
+        {
+            const std::vector<float> rawTop = topY;
+            const std::vector<float> rawBottom = bottomY;
+            constexpr int window = 2;
+
+            for (int x = 0; x < width; ++x)
+            {
+                float top = rawTop[(size_t) x];
+                float bottom = rawBottom[(size_t) x];
+
+                for (int d = -window; d <= window; ++d)
+                {
+                    const int i = juce::jlimit (0, width - 1, x + d);
+                    top = juce::jmin (top, rawTop[(size_t) i]);
+                    bottom = juce::jmax (bottom, rawBottom[(size_t) i]);
+                }
+
+                topY[(size_t) x] = top;
+                bottomY[(size_t) x] = bottom;
+            }
+        }
+
         juce::Path envelope;
         envelope.startNewSubPath (waveArea.getX(), topY[0]);
 
@@ -228,10 +254,9 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
 
         envelope.closeSubPath();
 
-        g.setGradientFill (juce::ColourGradient::vertical (theme::cold.withAlpha (0.22f),
-                                                           waveArea.getY(),
-                                                           theme::cold.withAlpha (0.03f),
-                                                           waveArea.getBottom()));
+        // Flat fill: a vertical gradient faded the lower half of the envelope to
+        // nothing, so the wave read as two thin outlines instead of one shape.
+        g.setColour (theme::cold.withAlpha (0.20f));
         g.fillPath (envelope);
 
         g.setColour (theme::cold.withAlpha (0.9f));
