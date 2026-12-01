@@ -337,6 +337,14 @@ h2 {
   letter-spacing: -0.03em;
   padding-bottom: 0.04em;
 }
+/* The headline's line boxes are exactly font-size tall, so a solid selection
+   panel covered the neighbouring line's descenders. A translucent wash keeps the
+   letters readable through it. */
+.hero h1::selection,
+.hero h1 span::selection {
+  background: rgba(123, 238, 255, 0.30);
+  color: var(--text);
+}
 .hero h1 span { display: block; }
 .hero h1 .accent {
   background: linear-gradient(96deg, #b8f7ff 0%, var(--accent) 34%, var(--cold) 66%, var(--accent-2) 100%);
