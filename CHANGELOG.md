@@ -10,7 +10,7 @@
 - The waterfall is all data: no title, no colour legend, the image takes the
   whole block and keeps only the panel's 8 px inset.
 - The reference strip matches the rest of the interface: the waveform is a
-  min/max envelope with a gradient body and a stroke, drawn the way the
+  min/max envelope with a filled body and a stroke, drawn the way the
   oscilloscope draws its trace and at 1024 columns instead of 256; the play,
   LOOP, MIX, MATCH, MIRROR and REF FILE controls use the rail buttons' corner
   radius instead of being pills; and the block keeps the same slim inset.

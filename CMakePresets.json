@@ -58,6 +58,10 @@
     {
       "name": "macos-universal",
       "configurePreset": "macos-universal"
+    },
+    {
+      "name": "macos-local",
+      "configurePreset": "macos-local"
     }
   ]
 }

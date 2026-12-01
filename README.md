@@ -133,7 +133,10 @@ cmake --build --preset dev -j$(nproc)
    EDM / Hip-Hop / Rock / Acoustic / Pop / Metal / Jazz / Orchestral / Lo-Fi /
    R&B): a hint of where instruments usually live. Shift/Alt-click a zone to
    solo that band (only the band reaches the output; the analysers still see
-   the full mix); repeat to turn it off.
+   the full mix); repeat to turn it off. Each set is a contiguous 20 Hz -
+   20 kHz partition, so a solo always selects one range. `FULL` (or `E`) fills
+   the window with the spectrum; in PRO the reference strip stays at the bottom,
+   and `OPTIONS → Display → Reference in fullscreen` turns that off.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -190,8 +193,9 @@ cmake --build --preset dev -j$(nproc)
    up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
    makes the reference follow the DAW transport. The path, curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
-   if it is missing the curve remains for comparison. Files longer than 10
-   minutes are truncated.
+   if it is missing the curve remains for comparison. Each slot holds at most
+   256 MiB — about 11.5 minutes of 48 kHz stereo — and the four slots share
+   768 MiB; a longer file is truncated to fit and a dialog says so.
 
    `FREEZE` stops the frame; `RESET` clears peaks, loudness, the selected
    snapshot, the reference and the counters; `UNDO` restores the state from
@@ -321,6 +325,11 @@ xcode-select --install   # if the Command Line Tools are missing
 Manually:
 
 ```bash
+# build only, leaving the plug-ins in the build tree (no admin rights needed)
+cmake --preset macos-local
+cmake --build --preset macos-local -j$(sysctl -n hw.ncpu)
+
+# or build and install into the system plug-in folders
 cmake --preset macos-universal
 cmake --build --preset macos-universal -j$(sysctl -n hw.ncpu)
 
@@ -347,7 +356,7 @@ Notes:
 - For distribution to other people use a Developer ID + notarisation. Ad-hoc
   signing is enough for personal use.
 - VST3 and AUv2 are built; AAX and AUv3 (App Extension) are not.
-- The macOS build is checked in CI but has not been tested on real hardware.
+- CI compiles and tests the macOS build on pull requests and releases; day-to-day use is on macOS Sequoia with Cubase 16.
 
 ## Limitations
 
