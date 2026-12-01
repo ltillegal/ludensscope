@@ -198,17 +198,42 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
         g.setColour (theme::textDim.withAlpha (0.2f));
         g.drawHorizontalLine ((int) midY, waveArea.getX(), waveArea.getRight());
 
-        g.setColour (theme::cold.withAlpha (0.8f));
+        // Min/max envelope with a filled body and a stroke, the same way the
+        // oscilloscope draws its trace - the per-column vertical lines read as a
+        // barcode rather than a waveform.
+        const int width = juce::jmax (2, (int) waveArea.getWidth());
+        std::vector<float> topY ((size_t) width), bottomY ((size_t) width);
 
-        for (int x = 0; x < (int) waveArea.getWidth(); ++x)
+        for (int x = 0; x < width; ++x)
         {
-            const int c = juce::jlimit (0, columns - 1, x * columns / juce::jmax (1, (int) waveArea.getWidth()));
-            const float low = state.waveform[(size_t) (c * 2)];
-            const float high = state.waveform[(size_t) (c * 2 + 1)];
-            g.drawVerticalLine ((int) waveArea.getX() + x,
-                                midY - juce::jmax (0.0f, high * norm) * amp,
-                                midY - juce::jmin (0.0f, low * norm) * amp);
+            const int c = juce::jlimit (0, columns - 1,
+                                        x * columns / juce::jmax (1, width));
+            const float high = juce::jmax (0.0f, state.waveform[(size_t) (c * 2 + 1)]);
+            const float low = juce::jmin (0.0f, state.waveform[(size_t) (c * 2)]);
+
+            topY[(size_t) x] = midY - high * norm * amp;
+            bottomY[(size_t) x] = midY - low * norm * amp;
         }
+
+        juce::Path envelope;
+        envelope.startNewSubPath (waveArea.getX(), topY[0]);
+
+        for (int x = 1; x < width; ++x)
+            envelope.lineTo (waveArea.getX() + (float) x, topY[(size_t) x]);
+
+        for (int x = width - 1; x >= 0; --x)
+            envelope.lineTo (waveArea.getX() + (float) x, bottomY[(size_t) x]);
+
+        envelope.closeSubPath();
+
+        g.setGradientFill (juce::ColourGradient::vertical (theme::cold.withAlpha (0.22f),
+                                                           waveArea.getY(),
+                                                           theme::cold.withAlpha (0.03f),
+                                                           waveArea.getBottom()));
+        g.fillPath (envelope);
+
+        g.setColour (theme::cold.withAlpha (0.9f));
+        g.strokePath (envelope, juce::PathStrokeType (1.0f));
 
         const float loopX = xAtTime (state.loopStart);
         const float loopRight = xAtTime (state.loopEnd);
@@ -239,10 +264,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     // Transport: a round play button and rounded pills, evenly spaced.
     const auto playPill = [&]
     {
+        const float corner = juce::jmin (playArea.getHeight() * 0.23f, 8.0f * uiScale);
         g.setColour (state.playing ? theme::accent.withAlpha (0.16f) : theme::bg.withAlpha (0.5f));
-        g.fillRoundedRectangle (playArea, playArea.getHeight() * 0.5f);
+        g.fillRoundedRectangle (playArea, corner);
         g.setColour (state.playing ? theme::accent : theme::panelLine);
-        g.drawRoundedRectangle (playArea.reduced (0.5f), playArea.getHeight() * 0.5f, 1.0f);
+        g.drawRoundedRectangle (playArea.reduced (0.5f), corner, 1.0f);
     };
 
     playPill();
@@ -263,10 +289,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
 
     const auto pill = [&] (juce::Rectangle<float> r, bool on, const juce::String& text)
     {
+        const float corner = juce::jmin (r.getHeight() * 0.23f, 8.0f * uiScale);
         g.setColour (on ? theme::accent.withAlpha (0.16f) : theme::bg.withAlpha (0.5f));
-        g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.fillRoundedRectangle (r, corner);
         g.setColour (on ? theme::accent : theme::panelLine);
-        g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f);
+        g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
         g.setFont (theme::detailFont (8.5f, uiScale));
         g.setColour (on ? theme::accent : theme::textDim);
         g.drawText (text, r, juce::Justification::centred);
@@ -290,10 +317,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     g.drawText (state.name.isEmpty() ? "no reference" : state.name,
                 right.removeFromTop (12.0f * s), juce::Justification::centredRight, true);
 
+    const float fileCorner = juce::jmin (refFileArea.getHeight() * 0.23f, 8.0f * uiScale);
     g.setColour (theme::bg.withAlpha (0.5f));
-    g.fillRoundedRectangle (refFileArea, refFileArea.getHeight() * 0.5f);
+    g.fillRoundedRectangle (refFileArea, fileCorner);
     g.setColour (theme::panelLine);
-    g.drawRoundedRectangle (refFileArea.reduced (0.5f), refFileArea.getHeight() * 0.5f, 1.0f);
+    g.drawRoundedRectangle (refFileArea.reduced (0.5f), fileCorner, 1.0f);
     g.setFont (theme::detailFont (8.0f, uiScale));
     g.setColour (theme::textDim);
     g.drawText ("REF FILE", refFileArea, juce::Justification::centred);

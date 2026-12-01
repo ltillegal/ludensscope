@@ -1470,7 +1470,9 @@ int main (int argc, char** argv)
     for (const float value : waveform)
         waveformEnergy += std::abs (value);
 
-    const bool waveformOk = waveform.size() == 512 && waveformEnergy > 0.01f;
+    const bool waveformOk =
+        waveform.size() == (size_t) (LudensScopeProcessor::referenceWaveformColumns * 2)
+        && waveformEnergy > 0.01f;
     std::printf ("reference waveform columns %d, energy %.2f (%s)\n",
                  (int) waveform.size() / 2, waveformEnergy, waveformOk ? "ok" : "FAIL");
 

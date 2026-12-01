@@ -168,6 +168,8 @@ public:
 
     // FFT snapshots (UI state, persisted in the project).
     static constexpr int snapshotBins = SpectrumAnalyzer::numBins;
+    // Resolution of the reference waveform preview: columns of min/max pairs.
+    static constexpr int referenceWaveformColumns = 1024;
     static constexpr int snapshotSlots = 4;
 
     void setSnapshot (int slot, const float* levelsDb);
@@ -302,7 +304,6 @@ private:
     float referenceMix = 0.0f;
     float referenceCurrentGain = 1.0f;
 
-    static constexpr int referenceWaveformColumns = 256;
     std::vector<float> referenceWaveformData;
 
     struct ReferenceSlotInfo
