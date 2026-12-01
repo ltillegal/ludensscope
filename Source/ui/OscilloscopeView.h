@@ -17,10 +17,7 @@ public:
     OscilloscopeView()
     {
         setTooltip ("Wheel: time window (speed). Shift+wheel: amplitude. Double-click: reset.");
-        // Not opaque: the panel only paints a rounded rectangle, so the
-        // pixels outside the corner radius must come from the parent. With
-        // setOpaque(true) JUCE skips that and the corners show whatever was
-        // in the buffer, which is what made them look chipped.
+        setOpaque (true);
     }
 
     void setData (const float* leftSamples, const float* rightSamples,
@@ -121,7 +118,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f * uiScale);
 

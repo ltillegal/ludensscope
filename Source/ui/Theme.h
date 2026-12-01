@@ -142,9 +142,30 @@ namespace theme
 
     // Shared panel chrome: a near-invisible vertical gradient, a one-pixel
     // top highlight and a thin border. Keeps every view visually consistent.
-    inline void drawPanel (juce::Graphics& g, juce::Rectangle<float> bounds,
-                           float radius = panelRadius)
+    // Colour of the editor background at this component: the window paints a
+    // vertical gradient, so a panel can fill its own corner pixels (outside the
+    // rounded rectangle) with the shade that belongs there.
+    inline juce::Colour backgroundAt (const juce::Component& c)
     {
+        auto* top = c.getTopLevelComponent();
+
+        if (top == nullptr || top->getHeight() <= 0)
+            return bg;
+
+        const auto centre = top->getLocalPoint (&c, c.getLocalBounds().getCentre());
+        const float t = juce::jlimit (0.0f, 1.0f, (float) centre.y / (float) top->getHeight());
+        return bg.interpolatedWith (bgBottom, t);
+    }
+
+    inline void drawPanel (juce::Graphics& g, juce::Rectangle<float> bounds,
+                           float radius = panelRadius, juce::Colour surround = bg)
+    {
+        // The panel is opaque, so it owns every pixel of its bounds: fill the
+        // corners first, otherwise JUCE skips the parent there and the corner
+        // keeps whatever was in the buffer (white chips or dark wedges).
+        g.setColour (surround);
+        g.fillRect (bounds);
+
         const juce::ColourGradient gradient (panelTop, bounds.getX(), bounds.getY(),
                                              panel, bounds.getX(), bounds.getBottom(), false);
 

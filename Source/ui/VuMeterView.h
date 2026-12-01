@@ -18,10 +18,7 @@ class VuMeterView : public juce::Component
 public:
     VuMeterView()
     {
-        // Not opaque: the panel only paints a rounded rectangle, so the
-        // pixels outside the corner radius must come from the parent. With
-        // setOpaque(true) JUCE skips that and the corners show whatever was
-        // in the buffer, which is what made them look chipped.
+        setOpaque (true);
     }
 
     void setUiScale (float scale) noexcept
@@ -160,7 +157,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         const float scale = juce::jlimit (0.72f, 1.25f, (float) getHeight() / 165.0f) * uiScale;
         auto area = bounds.reduced (8.0f * scale);

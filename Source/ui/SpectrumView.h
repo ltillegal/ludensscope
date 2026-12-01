@@ -17,10 +17,7 @@ class SpectrumView : public juce::Component,
 public:
     SpectrumView()
     {
-        // Not opaque: the panel only paints a rounded rectangle, so the
-        // pixels outside the corner radius must come from the parent. With
-        // setOpaque(true) JUCE skips that and the corners show whatever was
-        // in the buffer, which is what made them look chipped.
+        setOpaque (true);
         setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
     }
 
@@ -348,7 +345,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f);
         auto titleRow = area.removeFromTop (16.0f);
@@ -974,11 +971,13 @@ public:
         for (float db = maxDb; db >= minDb; db -= 12.0f)
         {
             const float y = yFor (db);
-            // Centred in the narrow gutter: left-aligned labels left a band of
-            // empty space between the digits and the frame, right-aligned moved
-            // it between the plot and the digits.
+            // Centred in the narrow gutter; the y is clamped so the top "0" and
+            // the bottom "-96" stay inside the plot instead of eating into the
+            // title row above.
+            const float labelY = juce::jlimit (plot.getY(), plot.getBottom() - 12.0f,
+                                               y - 6.0f);
             g.drawText (juce::String ((int) db),
-                        juce::Rectangle<float> (plot.getRight(), y - 6.0f,
+                        juce::Rectangle<float> (plot.getRight(), labelY,
                                                 getWidth() - 12.0f - plot.getRight(), 12.0f),
                         juce::Justification::centred);
         }

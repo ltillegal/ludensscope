@@ -29,10 +29,7 @@ public:
 
     ReferenceStrip()
     {
-        // Not opaque: the panel only paints a rounded rectangle, so the
-        // pixels outside the corner radius must come from the parent. With
-        // setOpaque(true) JUCE skips that and the corners show whatever was
-        // in the buffer, which is what made them look chipped.
+        setOpaque (true);
     }
 
     // Returns true only when the strip actually changed, so the timer can
@@ -172,7 +169,7 @@ inline void ReferenceStrip::resized()
 inline void ReferenceStrip::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    theme::drawPanel (g, b);
+    theme::drawPanel (g, b, theme::panelRadius, theme::backgroundAt (*this));
 
     const float s = juce::jlimit (0.8f, 1.5f, (float) getHeight() / 100.0f);
     auto area = b.reduced (10.0f * s, 6.0f * s);

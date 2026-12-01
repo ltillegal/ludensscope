@@ -15,10 +15,7 @@ class MeterPanel : public juce::Component,
 public:
     MeterPanel()
     {
-        // Not opaque: the panel only paints a rounded rectangle, so the
-        // pixels outside the corner radius must come from the parent. With
-        // setOpaque(true) JUCE skips that and the corners show whatever was
-        // in the buffer, which is what made them look chipped.
+        setOpaque (true);
     }
 
     void setUiScale (float scale) noexcept
@@ -135,7 +132,7 @@ public:
         const auto bounds = juce::Rectangle<float> (
             0.0f, 0.0f, (float) getWidth() / uiScale, (float) getHeight() / uiScale);
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (14.0f);
 
