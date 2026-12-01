@@ -144,6 +144,7 @@ private:
     void saveViewSettings();
     void applyReferenceSettings();
     void refreshReferenceCurve();
+    float computeMatchOffsetDb() const;
     void selectReferenceSlot (int slot);
     void toggleLevelMatch();
     void toggleMirror();

@@ -1868,11 +1868,13 @@ void LudensScopeEditor::exportSnapshots()
                                   });
 }
 
-void LudensScopeEditor::updateReferenceGain()
+float LudensScopeEditor::computeMatchOffsetDb() const
 {
     float mixLufs = processor.integratedLufs();
     const float referenceLufs = processor.referenceLufs();
 
+    // Before the mix has any loudness of its own fall back to the target, the
+    // same way the meter panel does.
     if (mixLufs < -70.0f)
     {
         const float target = meterPanel.getTarget();
@@ -1881,15 +1883,20 @@ void LudensScopeEditor::updateReferenceGain()
             mixLufs = target;
     }
 
-    float gainDb = 0.0f;
-
     if (mixLufs > -70.0f && referenceLufs > -70.0f)
-        gainDb = juce::jlimit (-24.0f, 24.0f, mixLufs - referenceLufs);
+        return juce::jlimit (-24.0f, 24.0f, mixLufs - referenceLufs);
+
+    return 0.0f;
+}
+
+void LudensScopeEditor::updateReferenceGain()
+{
+    const float gainDb = computeMatchOffsetDb();
 
     processor.setReferenceGainDb (gainDb);
 
-    // MATCH moves the drawn curve, not just the playback level. The offset is the
-    // same LUFS difference; redraw only when it actually moved.
+    // MATCH moves the drawn curve, not just the playback level. Redraw only when
+    // the offset actually moved.
     const float previousOffset = referenceMatchOffsetDb;
     referenceMatchOffsetDb = levelMatch ? gainDb : 0.0f;
 
@@ -2718,7 +2725,10 @@ void LudensScopeEditor::refreshReferenceCurve()
         return;
     }
 
-    const float offset = levelMatch ? referenceMatchOffsetDb : 0.0f;
+    // Computed here rather than cached: loading another reference must not reuse
+    // the previous one's shift for a frame.
+    referenceMatchOffsetDb = levelMatch ? computeMatchOffsetDb() : 0.0f;
+    const float offset = referenceMatchOffsetDb;
 
     if (std::abs (offset) < 0.01f)
     {

@@ -21,10 +21,6 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    # macOS minutes are billed x10 and are ~80% of a run. A push to main runs
-    # Linux (arm64 is free for public repos) and Windows only; pull requests and
-    # manual runs still cover macOS.
-    if: github.event_name != 'push' || matrix.name != 'macos'
     strategy:
       fail-fast: false
       matrix:
@@ -35,8 +31,6 @@ jobs:
             name: linux
           - os: ubuntu-22.04-arm
             name: linux-arm64
-          - os: macos-latest
-            name: macos
           - os: windows-latest
             name: windows
 
@@ -53,13 +47,19 @@ jobs:
             libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev xvfb
 
       - name: ccache
+        if: runner.os != 'Windows'
         uses: hendrikmuhs/ccache-action@v1
         with:
           key: ${{ matrix.name }}
           max-size: 2G
 
       - name: Configure
+        if: runner.os != 'Windows'
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUDENSCOPE_BUILD_TESTS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUDENSCOPE_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
@@ -87,6 +87,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ludensscope-${{ matrix.name }}
+          if-no-files-found: ignore
+          path: |
+            build/LudensScope_artefacts/Release/VST3/LudensScope.vst3
+            build/LudensScope_artefacts/Release/AU/LudensScope.component
+
+  # macOS is billed x10 on GitHub-hosted runners. It builds on pull requests and
+  # manual runs only; a push to main and the release workflow cover the rest.
+  macos:
+    name: macos
+    runs-on: macos-latest
+    if: github.event_name != 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: macos
+          max-size: 2G
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUDENSCOPE_BUILD_TESTS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test loudness
+        run: ctest --test-dir build --output-on-failure -C Release -R "^loudness$"
+
+      - name: Test spectrum
+        run: ctest --test-dir build --output-on-failure -C Release -R "^spectrum$"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ludensscope-macos
           if-no-files-found: ignore
           path: |
             build/LudensScope_artefacts/Release/VST3/LudensScope.vst3

@@ -967,7 +967,9 @@ public:
         // The axis labels sit outside the plot rectangle, so they have to be
         // drawn after the rounded-corner clip is released. Drawn inside it they
         // were clipped away, which left the right and bottom margins empty.
-        g.setFont (theme::detailFont (9.0f, uiScale));
+        // Numeric scales read better in the monospaced face and the labels stop
+        // jittering sideways when a digit changes.
+        g.setFont (theme::detailMonoFont (9.0f, uiScale));
         g.setColour (theme::textDim);
 
         for (float db = maxDb; db >= minDb; db -= 12.0f)

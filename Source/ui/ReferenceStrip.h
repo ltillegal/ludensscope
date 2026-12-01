@@ -172,7 +172,9 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     theme::drawPanel (g, b, theme::panelRadius, theme::backgroundAt (*this));
 
     const float s = juce::jlimit (0.8f, 1.5f, (float) getHeight() / 100.0f);
-    auto area = b.reduced (10.0f * s, 6.0f * s);
+    // Same insets as resized(): the time, name and LUFS lines must line up with
+    // the REF FILE field that resized() placed.
+    auto area = b.reduced (8.0f * s);
     auto right = area.removeFromRight (230.0f * s);
 
     // Waveform.
@@ -341,7 +343,7 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     if (locked)
     {
         g.setColour (juce::Colours::black.withAlpha (0.38f));
-        g.fillRoundedRectangle (b, 4.0f);
+        g.fillRoundedRectangle (b, theme::panelRadius);
 
         const auto badge = juce::Rectangle<float> (b.getCentreX() - 34.0f * s,
                                                    b.getCentreY() - 11.0f * s,

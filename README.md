@@ -126,13 +126,14 @@ cmake --build --preset dev -j$(nproc)
    the full range (20 Hz – 20 kHz). The `SPAN` button cycles 10/8/6/4/2/1
    octaves; the waterfall follows the visible range. Hover to read frequency,
    note, level, peak and the Q of the nearest peak (from its −3 dB width).
-   Below is the waterfall (~3/7/14 s of history); `FREEZE` stops it. Drag the
-   divider to resize the waterfall, double-click to reset. The HUD pills at the
-   top show the LOW/MID/HIGH energy balance. `GUIDES` opens a menu — Off or a
-   genre zone set (General / EDM / Hip-Hop / Rock / Acoustic / Pop / Metal /
-   Jazz / Orchestral / Lo-Fi / R&B): a hint of where instruments usually live.
-   Shift/Alt-click a zone to solo that band (only the band reaches the
-   output; the analysers still see the full mix); repeat to turn it off.
+   Below is the waterfall (~3/7/14 s of history, no chrome: the block is the
+   data); `FREEZE` stops it. Drag the divider to resize the waterfall,
+   double-click to reset. The HUD pills at the top show the LOW/MID/HIGH
+   energy balance. `GUIDES` opens a menu — Off or a genre zone set (General /
+   EDM / Hip-Hop / Rock / Acoustic / Pop / Metal / Jazz / Orchestral / Lo-Fi /
+   R&B): a hint of where instruments usually live. Shift/Alt-click a zone to
+   solo that band (only the band reaches the output; the analysers still see
+   the full mix); repeat to turn it off.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -175,19 +176,22 @@ cmake --build --preset dev -j$(nproc)
    selected slot.
 
    Reference: `REF FILE` loads wav/aiff/flac (or drop a file onto the plugin
-   window). The averaged curve is drawn in grey; a full-width reference strip at
-   the bottom holds the waveform, the loop region (drag the wave to select, drag
-   its edges separately, double-click for the whole file), the playhead,
-   play/`LOOP`/`REF-MIX`/`MATCH`/`MIRROR`, time, name and LUFS. There are
-   **four reference slots A–D** with a switch next to the strip; each keeps its
-   own file, curve, LUFS and loop. `ORIG / REF` is a separate switch and says
-   what the meters analyse: `ORIG` feeds the sound and every indicator from the
-   DAW, `REF` feeds them (spectrum, LUFS, true peak, VU, oscilloscope,
-   waterfall, correlation) from the reference player. `MATCH` continuously level-matches the reference to the
-   mix's integrated LUFS; `MIRROR` makes the reference follow the DAW transport.
-   The path, curve, LUFS and loop are stored in the project; on project open the
-   file is reloaded, and if it is missing the curve remains for comparison.
-   Files longer than 10 minutes are truncated.
+   window). The averaged curve is drawn in the `REF` button's colour; a
+   full-width reference strip at the bottom holds the waveform, the loop
+   region (drag the wave to select, drag its edges separately, double-click
+   for the whole file), the playhead, play/`LOOP`/`REF-MIX`/`MATCH`/`MIRROR`,
+   time, name and LUFS. There are **four reference slots A–D** with a switch
+   next to the strip; each keeps its own file, curve, LUFS and loop. `ORIG /
+   REF` is a separate switch and says what the meters analyse: `ORIG` feeds
+   the sound and every indicator from the DAW, `REF` feeds them (spectrum,
+   LUFS, true peak, VU, oscilloscope, waterfall, correlation) from the
+   reference player. `MATCH` continuously level-matches the reference to the
+   mix's integrated LUFS and moves the drawn curve with it, so the shapes line
+   up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
+   makes the reference follow the DAW transport. The path, curve, LUFS and
+   loop are stored in the project; on project open the file is reloaded, and
+   if it is missing the curve remains for comparison. Files longer than 10
+   minutes are truncated.
 
    `FREEZE` stops the frame; `RESET` clears peaks, loudness, the selected
    snapshot, the reference and the counters; `UNDO` restores the state from
