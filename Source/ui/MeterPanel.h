@@ -263,13 +263,14 @@ public:
         // The preset stepper lives above the headline number: it explains
         // which target the big number is judged against, and what the
         // platform will do to a louder mix.
-        area.removeFromTop (6.0f);
+        area.removeFromTop (5.0f);
         drawTargetRow (g, area.removeFromTop (18.0f));
 
         // The integrated value is the headline of the whole panel: one big
-        // number, a status pill, and only then the supporting meters.
-        area.removeFromTop (6.0f);
-        drawHero (g, area.removeFromTop (70.0f));
+        // number, a status pill, a genre reference line, and only then the
+        // supporting meters.
+        area.removeFromTop (5.0f);
+        drawHero (g, area.removeFromTop (81.0f));
         area.removeFromTop (8.0f);
 
         auto meterRow = area.removeFromTop (44.0f);
@@ -502,8 +503,8 @@ private:
 
     // One-line answer to "what will the platform do to this mix": the gain
     // a normalising service applies, or the plain distance to the reference.
-    // Жанровый коридор добавляется к подсказке только если платформенный
-    // текст короткий: два ответа в одной строке читаются плохо.
+    // The genre reference has its own line under the status pill, so the
+    // target hint stays platform-only.
     const GenreLoudness* genreInfo = nullptr;
 
     juce::String targetHint (juce::Colour& colour) const
@@ -541,18 +542,7 @@ private:
 
         colour = theme::statusColour (theme::lufsStatus (integrated, targetLufs, true));
 
-        juce::String text = tag + " " + (raw >= 0.0f ? "+" : "") + juce::String (raw, 1) + " dB";
-
-        if (genreInfo != nullptr)
-        {
-            const juce::String genre = juce::String (genreInfo->label) + " "
-                                     + juce::String (genreInfo->lufsMedian, 1);
-
-            if (text.length() + genre.length() < 26)
-                text += "  " + genre;
-        }
-
-        return text;
+        return tag + " " + (raw >= 0.0f ? "+" : "") + juce::String (raw, 1) + " dB";
     }
 
     void drawTargetRow (juce::Graphics& g, juce::Rectangle<float> row)
@@ -736,8 +726,43 @@ private:
                             text, colour);
         }
 
-        area.removeFromTop (4.0f);
+        // The genre reference sits directly under the status pill: the pill
+        // judges the mix against the platform target, this line against the
+        // measured corridor of the selected genre.
+        area.removeFromTop (2.0f);
+        drawGenreRow (g, area.removeFromTop (11.0f));
+        area.removeFromTop (2.0f);
+
         drawLevelBar (g, area.removeFromTop (9.0f), integrated, colour, true);
+    }
+
+    // A dot, the genre name and the genre median. The dot is green while the
+    // integrated reading is inside the measured [lufsLow, lufsHigh] corridor
+    // and amber otherwise; the line itself has no frame or background.
+    void drawGenreRow (juce::Graphics& g, juce::Rectangle<float> row) const
+    {
+        if (genreInfo == nullptr)
+            return;
+
+        const bool inCorridor = integrated > -99.0f
+                                && integrated >= genreInfo->lufsLow
+                                && integrated <= genreInfo->lufsHigh;
+
+        auto dot = row.removeFromLeft (7.0f).withSizeKeepingCentre (5.0f, 5.0f);
+        g.setColour (inCorridor ? theme::good : theme::accent2);
+        g.fillEllipse (dot);
+        row.removeFromLeft (4.0f);
+
+        g.setFont (theme::labelFont (8.0f));
+        g.setColour (theme::textDim);
+        g.drawText (juce::String (genreInfo->label), row, juce::Justification::centredLeft);
+
+        // The genre labels themselves stay ASCII; only the caption needs
+        // UTF-8, so build it through fromUTF8 instead of the const char*
+        // constructor.
+        g.drawText (juce::String::fromUTF8 ("типично ")
+                        + juce::String (genreInfo->lufsMedian, 1),
+                    row, juce::Justification::centredRight);
     }
 
     void drawCompactMeter (juce::Graphics& g, juce::Rectangle<float> area,

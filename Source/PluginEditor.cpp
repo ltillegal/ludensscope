@@ -803,10 +803,11 @@ void LudensScopeEditor::resized()
     spectrumView.setBounds (r);
     spectrogramView.setBounds (waterfall);
     meterPanel.setBounds (rightColumn);
-    // 384 is the height the loudness panel needs at 100%: header, target
-    // stepper, hero, the compact rows, a 34 px history and the footer.
+    // 393 is the height the loudness panel needs at 100%: header, target
+    // stepper, hero with the genre line, the compact rows, a 34 px history
+    // and the footer.
     meterPanel.setUiScale (juce::jmin (uiScale,
-        (float) rightColumn.getHeight() / 384.0f));
+        (float) rightColumn.getHeight() / 393.0f));
 
     auto vectorBounds = bottom.removeFromLeft (bottomHeight);
     bottom.removeFromLeft (gap);
