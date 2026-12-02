@@ -30,7 +30,6 @@ public:
     ReferenceStrip()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     // Returns true only when the strip actually changed, so the timer can
@@ -140,10 +139,13 @@ private:
 inline void ReferenceStrip::resized()
 {
     const float s = juce::jlimit (0.8f, 1.5f, (float) getHeight() / 100.0f);
-    auto b = getLocalBounds().toFloat().reduced (10.0f * s, 6.0f * s);
+    // Same slim inset as the waterfall block: equal margins on every side, no
+    // reserved time row under the wave (the times live in the right column).
+    auto b = getLocalBounds().toFloat().reduced (8.0f * s);
     auto right = b.removeFromRight (230.0f * s);
+    b.removeFromRight (8.0f * s);
 
-    waveArea = b.withTrimmedTop (2.0f * s).withTrimmedBottom (12.0f * s);
+    waveArea = b;
 
     auto row = right.removeFromTop (30.0f * s);
     const float btnW = 42.0f * s;
@@ -167,38 +169,98 @@ inline void ReferenceStrip::resized()
 inline void ReferenceStrip::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    theme::drawPanel (g, b);
+    theme::drawPanel (g, b, theme::panelRadius, theme::backgroundAt (*this));
 
     const float s = juce::jlimit (0.8f, 1.5f, (float) getHeight() / 100.0f);
-    auto area = b.reduced (10.0f * s, 6.0f * s);
+    // Same insets as resized(): the time, name and LUFS lines must line up with
+    // the REF FILE field that resized() placed.
+    auto area = b.reduced (8.0f * s);
     auto right = area.removeFromRight (230.0f * s);
 
     // Waveform.
     g.setColour (theme::bg.withAlpha (0.55f));
-    g.fillRoundedRectangle (waveArea, 3.0f);
+    g.fillRoundedRectangle (waveArea, 6.0f * s);
     g.setColour (theme::panelLine);
-    g.drawRoundedRectangle (waveArea.reduced (0.5f), 3.0f, 1.0f);
+    g.drawRoundedRectangle (waveArea.reduced (0.5f), 6.0f * s, 1.0f);
 
     if (state.duration > 0.0 && ! state.waveform.empty())
     {
         const int columns = (int) state.waveform.size() / 2;
         const float midY = waveArea.getCentreY();
-        const float amp = waveArea.getHeight() * 0.44f;
+        // Scale the envelope to its own peak and use the whole block: a quiet
+        // reference used to draw as a thin line in the middle of a tall frame.
+        float peak = 0.0f;
+
+        for (const float value : state.waveform)
+            peak = juce::jmax (peak, std::abs (value));
+
+        const float norm = peak > 1.0e-4f ? 1.0f / peak : 0.0f;
+        const float amp = waveArea.getHeight() * 0.5f;
 
         g.setColour (theme::textDim.withAlpha (0.2f));
         g.drawHorizontalLine ((int) midY, waveArea.getX(), waveArea.getRight());
 
-        g.setColour (theme::cold.withAlpha (0.8f));
+        // Min/max envelope with a filled body and a stroke, the same way the
+        // oscilloscope draws its trace - the per-column vertical lines read as a
+        // barcode rather than a waveform.
+        const int width = juce::jmax (2, (int) waveArea.getWidth());
+        std::vector<float> topY ((size_t) width), bottomY ((size_t) width);
 
-        for (int x = 0; x < (int) waveArea.getWidth(); ++x)
+        for (int x = 0; x < width; ++x)
         {
-            const int c = juce::jlimit (0, columns - 1, x * columns / juce::jmax (1, (int) waveArea.getWidth()));
-            const float low = state.waveform[(size_t) (c * 2)];
-            const float high = state.waveform[(size_t) (c * 2 + 1)];
-            g.drawVerticalLine ((int) waveArea.getX() + x,
-                                midY - juce::jmax (0.0f, high) * amp,
-                                midY - juce::jmin (0.0f, low) * amp);
+            const int c = juce::jlimit (0, columns - 1,
+                                        x * columns / juce::jmax (1, width));
+            const float high = juce::jmax (0.0f, state.waveform[(size_t) (c * 2 + 1)]);
+            const float low = juce::jmin (0.0f, state.waveform[(size_t) (c * 2)]);
+
+            topY[(size_t) x] = midY - high * norm * amp;
+            bottomY[(size_t) x] = midY - low * norm * amp;
         }
+
+        // One column per pixel leaves the peak jumping between neighbouring
+        // columns on a multi-tone file, which reads as a comb. Widening the
+        // envelope by a couple of columns on each side smooths the outline the
+        // way a waveform overview in a DAW does.
+        {
+            const std::vector<float> rawTop = topY;
+            const std::vector<float> rawBottom = bottomY;
+            constexpr int window = 2;
+
+            for (int x = 0; x < width; ++x)
+            {
+                float top = rawTop[(size_t) x];
+                float bottom = rawBottom[(size_t) x];
+
+                for (int d = -window; d <= window; ++d)
+                {
+                    const int i = juce::jlimit (0, width - 1, x + d);
+                    top = juce::jmin (top, rawTop[(size_t) i]);
+                    bottom = juce::jmax (bottom, rawBottom[(size_t) i]);
+                }
+
+                topY[(size_t) x] = top;
+                bottomY[(size_t) x] = bottom;
+            }
+        }
+
+        juce::Path envelope;
+        envelope.startNewSubPath (waveArea.getX(), topY[0]);
+
+        for (int x = 1; x < width; ++x)
+            envelope.lineTo (waveArea.getX() + (float) x, topY[(size_t) x]);
+
+        for (int x = width - 1; x >= 0; --x)
+            envelope.lineTo (waveArea.getX() + (float) x, bottomY[(size_t) x]);
+
+        envelope.closeSubPath();
+
+        // Flat fill: a vertical gradient faded the lower half of the envelope to
+        // nothing, so the wave read as two thin outlines instead of one shape.
+        g.setColour (theme::cold.withAlpha (0.20f));
+        g.fillPath (envelope);
+
+        g.setColour (theme::cold.withAlpha (0.9f));
+        g.strokePath (envelope, juce::PathStrokeType (1.0f));
 
         const float loopX = xAtTime (state.loopStart);
         const float loopRight = xAtTime (state.loopEnd);
@@ -217,14 +279,6 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
         g.setColour (theme::accent2);
         g.drawVerticalLine ((int) playX, waveArea.getY(), waveArea.getBottom());
 
-        g.setFont (theme::detailFont (8.0f, uiScale));
-        g.setColour (theme::textDim);
-        g.drawText (formatTime (state.loopStart) + "-" + formatTime (state.loopEnd),
-                    waveArea.withTrimmedBottom (-13.0f).withTrimmedTop (waveArea.getHeight() + 1.0f),
-                    juce::Justification::centredLeft);
-        g.drawText (formatTime (state.position) + " / " + formatTime (state.duration),
-                    waveArea.withTrimmedBottom (-13.0f).withTrimmedTop (waveArea.getHeight() + 1.0f),
-                    juce::Justification::centredRight);
     }
     else
     {
@@ -237,10 +291,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     // Transport: a round play button and rounded pills, evenly spaced.
     const auto playPill = [&]
     {
+        const float corner = juce::jmin (playArea.getHeight() * 0.23f, 8.0f * uiScale);
         g.setColour (state.playing ? theme::accent.withAlpha (0.16f) : theme::bg.withAlpha (0.5f));
-        g.fillRoundedRectangle (playArea, playArea.getHeight() * 0.5f);
+        g.fillRoundedRectangle (playArea, corner);
         g.setColour (state.playing ? theme::accent : theme::panelLine);
-        g.drawRoundedRectangle (playArea.reduced (0.5f), playArea.getHeight() * 0.5f, 1.0f);
+        g.drawRoundedRectangle (playArea.reduced (0.5f), corner, 1.0f);
     };
 
     playPill();
@@ -261,10 +316,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
 
     const auto pill = [&] (juce::Rectangle<float> r, bool on, const juce::String& text)
     {
+        const float corner = juce::jmin (r.getHeight() * 0.23f, 8.0f * uiScale);
         g.setColour (on ? theme::accent.withAlpha (0.16f) : theme::bg.withAlpha (0.5f));
-        g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.fillRoundedRectangle (r, corner);
         g.setColour (on ? theme::accent : theme::panelLine);
-        g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f);
+        g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
         g.setFont (theme::detailFont (8.5f, uiScale));
         g.setColour (on ? theme::accent : theme::textDim);
         g.drawText (text, r, juce::Justification::centred);
@@ -288,10 +344,11 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     g.drawText (state.name.isEmpty() ? "no reference" : state.name,
                 right.removeFromTop (12.0f * s), juce::Justification::centredRight, true);
 
+    const float fileCorner = juce::jmin (refFileArea.getHeight() * 0.23f, 8.0f * uiScale);
     g.setColour (theme::bg.withAlpha (0.5f));
-    g.fillRoundedRectangle (refFileArea, refFileArea.getHeight() * 0.5f);
+    g.fillRoundedRectangle (refFileArea, fileCorner);
     g.setColour (theme::panelLine);
-    g.drawRoundedRectangle (refFileArea.reduced (0.5f), refFileArea.getHeight() * 0.5f, 1.0f);
+    g.drawRoundedRectangle (refFileArea.reduced (0.5f), fileCorner, 1.0f);
     g.setFont (theme::detailFont (8.0f, uiScale));
     g.setColour (theme::textDim);
     g.drawText ("REF FILE", refFileArea, juce::Justification::centred);
@@ -311,7 +368,7 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     if (locked)
     {
         g.setColour (juce::Colours::black.withAlpha (0.38f));
-        g.fillRoundedRectangle (b, 4.0f);
+        g.fillRoundedRectangle (b, theme::panelRadius);
 
         const auto badge = juce::Rectangle<float> (b.getCentreX() - 34.0f * s,
                                                    b.getCentreY() - 11.0f * s,

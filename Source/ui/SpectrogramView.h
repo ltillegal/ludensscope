@@ -17,7 +17,6 @@ public:
     SpectrogramView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
 
         for (int i = 0; i < paletteSize; ++i)
             palette[(size_t) i] = heat ((float) i / (float) (paletteSize - 1));
@@ -180,21 +179,11 @@ public:
 
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
-        auto area = bounds.reduced (12.0f * uiScale);
-        auto titleRow = area.removeFromTop (14.0f * uiScale);
-
-        g.setFont (theme::detailFont (10.5f, uiScale));
-        g.setColour (theme::textDim);
-        auto titleLeft = titleRow.removeFromLeft (titleRow.getWidth() * 0.55f);
-        g.drawFittedText ("WATERFALL", titleLeft.toNearestInt(),
-                          juce::Justification::centredLeft, 1, 0.65f);
-
-        g.setFont (theme::detailFont (9.0f, uiScale));
-        g.drawFittedText ("older \xe2\x86\x91  " + juce::String (historySeconds(), 1) + " s",
-                          titleRow.toNearestInt(), juce::Justification::centredRight, 1, 0.6f);
-
+        // No title and no colour legend: the block is the waterfall, and the
+        // whole surface goes to the data. The panel's own padding keeps the
+        // image's rounded corners inside the frame.
         const auto plot = plotBounds();
 
         if (! image.isValid())
@@ -217,25 +206,6 @@ public:
             g.drawImage (image, (int) plot.getX(), (int) plot.getY() + oldestRows,
                          width, writeRow, 0, 0, width, writeRow);
 
-        // dB colour scale in the margin that the spectrum uses for its labels.
-        const float legendX = plot.getRight() + 5.0f;
-        const juce::Rectangle<float> legend (legendX, plot.getY(), 6.0f, plot.getHeight());
-
-        juce::ColourGradient scale (heat (1.0f), legendX, plot.getY(),
-                                    heat (0.0f), legendX, plot.getBottom(), false);
-        g.setGradientFill (scale);
-        g.fillRoundedRectangle (legend.withWidth (legend.getWidth()), 3.0f * uiScale);
-
-        g.setFont (theme::detailMonoFont (8.0f, uiScale));
-        g.setColour (theme::textDim);
-        const float legendScale = uiScale;
-        g.drawText ("0", juce::Rectangle<float> (legendX + 9.0f * legendScale, plot.getY(),
-                                                 18.0f * legendScale, 10.0f * legendScale),
-                    juce::Justification::centredLeft);
-        g.drawText ("-96", juce::Rectangle<float> (legendX + 9.0f * legendScale,
-                                                    plot.getBottom() - 10.0f * legendScale,
-                                                    18.0f * legendScale, 10.0f * legendScale),
-                    juce::Justification::centredLeft);
     }
 
 private:
@@ -255,17 +225,9 @@ private:
                + mix * (levelsDb[(size_t) b1] - levelsDb[(size_t) b0]);
     }
 
-    double historySeconds() const noexcept
-    {
-        return historySecondsFor (pushDivider);
-    }
-
     juce::Rectangle<float> plotBounds() const
     {
-        return getLocalBounds().toFloat()
-            .reduced (12.0f * uiScale)
-            .withTrimmedTop (16.0f * uiScale)
-            .withTrimmedRight (30.0f * uiScale);
+        return getLocalBounds().toFloat().reduced (8.0f * uiScale);
     }
 
     static juce::Colour heat (float t)

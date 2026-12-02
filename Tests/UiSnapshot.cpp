@@ -1369,6 +1369,7 @@ int main (int argc, char** argv)
     testView.showMatch = 1;
     testView.uiScalePercent = 125;
     testView.genreProfile = 5;
+    testView.fullscreenReference = 0;
     testView.spanIndex = 2;
     testView.rangeLow = 50.0f;
     testView.rangeHigh = 5000.0f;
@@ -1397,7 +1398,8 @@ int main (int argc, char** argv)
         && restoredSettings.noteGrid == 1
         && std::abs (restoredSettings.tiltDbPerOctave - 4.5f) < 1.0e-4f;
 
-    const bool genrePersisted = restoredView.genreProfile == 5;
+    const bool genrePersisted = restoredView.genreProfile == 5
+                              && restoredView.fullscreenReference == 0;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1
@@ -1474,7 +1476,9 @@ int main (int argc, char** argv)
     for (const float value : waveform)
         waveformEnergy += std::abs (value);
 
-    const bool waveformOk = waveform.size() == 512 && waveformEnergy > 0.01f;
+    const bool waveformOk =
+        waveform.size() == (size_t) (LudensScopeProcessor::referenceWaveformColumns * 2)
+        && waveformEnergy > 0.01f;
     std::printf ("reference waveform columns %d, energy %.2f (%s)\n",
                  (int) waveform.size() / 2, waveformEnergy, waveformOk ? "ok" : "FAIL");
 

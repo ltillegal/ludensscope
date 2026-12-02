@@ -19,7 +19,6 @@ public:
     SpectrumView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
         setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
     }
 
@@ -210,54 +209,10 @@ public:
     std::function<void (float, float)> onRangeChange;
     std::function<void()> onRangeReset;
 
-    // Transparent hotspot in the bottom-right corner of the spectrum panel.
-    // The editor swaps layouts; this view only reports the click and shows a
-    // barely visible cue for the current direction.
-    std::function<void()> onToggleExpand;
-
-    void setExpanded (bool shouldExpand) noexcept
-    {
-        if (fftExpanded == shouldExpand)
-            return;
-
-        fftExpanded = shouldExpand;
-        repaint();
-    }
-
     void mouseMove (const juce::MouseEvent& e) override
     {
         cursorActive = true;
         cursorPosition = e.position;
-
-        if (genreIndex >= 0 && genreprofiles::count() > 0)
-        {
-            const auto chip = genreChipRect();
-            const float arrow = 16.0f * uiScale;
-
-            if (chip.withWidth (arrow).contains (e.position))
-            {
-                if (onGenreStep) onGenreStep (-1);
-                return;
-            }
-
-            if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
-            {
-                if (onGenreStep) onGenreStep (1);
-                return;
-            }
-        }
-
-        if (expandButtonArea().contains (e.position))
-        {
-            expandHover = true;
-            setMouseCursor (juce::MouseCursor::PointingHandCursor);
-            setTooltip (fftExpanded ? "Exit fullscreen FFT  (E)"
-                                    : "Fullscreen FFT  (E) - or click this corner");
-            repaint();
-            return;
-        }
-
-        expandHover = false;
 
         bool overSnapshot = false;
 
@@ -272,7 +227,22 @@ public:
             }
         }
 
-        if (overSnapshot)
+        if (! overSnapshot && genreIndex >= 0 && genreprofiles::count() > 0)
+        {
+            const auto chip = genreChipRect();
+            const float arrow = 16.0f * uiScale;
+
+            if (chip.withWidth (arrow).contains (e.position)
+                || chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
+            {
+                setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            }
+            else if (plotArea().contains (e.position))
+            {
+                setMouseCursor (juce::MouseCursor::CrosshairCursor);
+            }
+        }
+        else if (overSnapshot)
         {
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
         }
@@ -280,25 +250,10 @@ public:
         {
             setMouseCursor (juce::MouseCursor::CrosshairCursor);
 
-            juce::String tip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
-
-            if (showStereoField && hasStereoField)
-            {
-                const auto plot = plotArea();
-                const float fraction = juce::jlimit (0.0f, 1.0f,
-                                                     (e.position.x - plot.getX()) / plot.getWidth());
-                const float hz = frequencyForFraction (fraction);
-                const float corr = levelAt (stereoCorrelation, fraction);
-                const float sideMid = levelAt (stereoSideMid, fraction);
-
-                tip << "\n"
-                    << (hz < 1000.0f ? juce::String (juce::roundToInt (hz)) + " Hz"
-                                     : juce::String (hz / 1000.0f, 1) + " kHz")
-                    << "   corr " << juce::String (corr, 2)
-                    << "   S/M " << juce::String (sideMid, 1) << " dB";
-            }
-
-            setTooltip (tip);
+            // Keep this one static: the tooltip window keeps the height it was
+            // shown with, so a line appended per mouse move was clipped. The
+            // stereo readout lives in the inspector box instead.
+            setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
         }
         else
         {
@@ -312,7 +267,6 @@ public:
     void mouseExit (const juce::MouseEvent&) override
     {
         cursorActive = false;
-        expandHover = false;
         setMouseCursor (juce::MouseCursor::NormalCursor);
         repaint();
     }
@@ -354,21 +308,30 @@ public:
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        if (expandButtonArea().contains (e.position))
-            return;
-
         if (plotArea().contains (e.position) && onRangeReset)
             onRangeReset();
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (expandButtonArea().contains (e.position))
+        // Genre chip arrows: < cycles back, > cycles forward. Clicking the
+        // middle of the chip does nothing.
+        if (genreIndex >= 0 && genreprofiles::count() > 0)
         {
-            if (onToggleExpand)
-                onToggleExpand();
+            const auto chip = genreChipRect();
+            const float arrow = 16.0f * uiScale;
 
-            return;
+            if (chip.withWidth (arrow).contains (e.position))
+            {
+                if (onGenreStep) onGenreStep (-1);
+                return;
+            }
+
+            if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
+            {
+                if (onGenreStep) onGenreStep (1);
+                return;
+            }
         }
 
         for (int i = 0; i < snapshotCount; ++i)
@@ -413,7 +376,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f);
         auto titleRow = area.removeFromTop (16.0f);
@@ -456,7 +419,7 @@ public:
 
         g.drawText ("dBFS", titleRow, juce::Justification::centredRight);
 
-        const auto plot = area.withTrimmedBottom (14.0f).withTrimmedRight (30.0f);
+        const auto plot = area.withTrimmedBottom (14.0f).withTrimmedRight (24.0f);
 
         constexpr float minDb = -96.0f;
         constexpr float maxDb = 0.0f;
@@ -502,13 +465,19 @@ public:
             }
         }
 
+        // The per-band stereo strip covers the bottom of the plot; everything
+        // drawn near the bottom edge has to sit above it.
+        const bool hasStereoStrip = showStereoField && hasStereoField;
+        const float stereoStripHeight = hasStereoStrip
+            ? juce::jlimit (6.0f, juce::jmax (6.0f, plot.getHeight() * 0.55f),
+                            juce::jlimit (18.0f, 34.0f, 30.0f * uiScale))
+            : 0.0f;
+
         // Placement guides: where the fundamental of each element usually sits.
-        if (showStereoField && hasStereoField)
+        if (hasStereoStrip)
         {
             constexpr int corrSteps = 220;
-            const float stripHeight = juce::jlimit (6.0f,
-                                                    juce::jmax (6.0f, plot.getHeight() * 0.55f),
-                                                    juce::jlimit (18.0f, 34.0f, 30.0f * uiScale));
+            const float stripHeight = stereoStripHeight;
             const auto strip = plot.withTop (plot.getBottom() - stripHeight);
 
             g.setColour (theme::bg.withAlpha (0.35f));
@@ -592,7 +561,8 @@ public:
                 g.setFont (theme::detailFont (9.0f, uiScale));
                 g.setColour (soloed ? theme::accent : theme::textDim.withAlpha (0.9f));
                 g.drawText (zone.name,
-                            juce::Rectangle<float> (x0, plot.getBottom() - 12.0f, x1 - x0, 11.0f),
+                            juce::Rectangle<float> (x0, plot.getBottom() - stereoStripHeight - 12.0f,
+                                                    x1 - x0, 11.0f),
                             juce::Justification::centred);
             }
         }
@@ -602,11 +572,6 @@ public:
             const float y = yFor (db);
             g.setColour (theme::grid);
             g.drawHorizontalLine ((int) std::round (y), plot.getX(), plot.getRight());
-
-            g.setColour (theme::textDim);
-            g.drawText (juce::String ((int) db),
-                        juce::Rectangle<float> (plot.getRight() + 5.0f, y - 6.0f, 24.0f, 12.0f),
-                        juce::Justification::centredLeft);
         }
 
         const float multipliers[] = { 1.0f, 2.0f, 5.0f };
@@ -626,11 +591,6 @@ public:
 
                 g.setColour (theme::grid);
                 g.drawVerticalLine ((int) std::round (x), plot.getY(), plot.getBottom());
-
-                g.setColour (theme::textDim);
-                g.drawText (formatHzShort (hz),
-                            juce::Rectangle<float> (x - 16.0f, plot.getBottom() + 1.0f, 32.0f, 12.0f),
-                            juce::Justification::centred);
             }
         }
 
@@ -763,7 +723,9 @@ public:
                 }
 
                 band.closeSubPath();
-                g.setColour (theme::text.withAlpha (0.055f));
+                // The stored reference follows the REF button's colour, so a
+                // theme change moves both together.
+                g.setColour (theme::accent.withAlpha (0.07f));
                 g.fillPath (band);
             }
 
@@ -783,7 +745,7 @@ public:
             juce::Path dashed;
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, referencePath, dashes, 2);
 
-            g.setColour (theme::text.withAlpha (0.65f));
+            g.setColour (theme::accent.withAlpha (0.90f));
             g.strokePath (dashed, juce::PathStrokeType (1.0f));
         }
         else if (referencePlaceholder.isNotEmpty())
@@ -1044,6 +1006,48 @@ public:
 
         g.restoreState();
 
+        // The axis labels sit outside the plot rectangle, so they have to be
+        // drawn after the rounded-corner clip is released. Drawn inside it they
+        // were clipped away, which left the right and bottom margins empty.
+        // Numeric scales read better in the monospaced face and the labels stop
+        // jittering sideways when a digit changes.
+        g.setFont (theme::detailMonoFont (9.0f, uiScale));
+        g.setColour (theme::textDim);
+
+        for (float db = maxDb; db >= minDb; db -= 12.0f)
+        {
+            const float y = yFor (db);
+            // Centred in the narrow gutter; the y is clamped so the top "0" and
+            // the bottom "-96" stay inside the plot instead of eating into the
+            // title row above.
+            const float labelY = juce::jlimit (plot.getY(), plot.getBottom() - 12.0f,
+                                               y - 6.0f);
+            g.drawText (juce::String ((int) db),
+                        juce::Rectangle<float> (plot.getRight(), labelY,
+                                                getWidth() - 12.0f - plot.getRight(), 12.0f),
+                        juce::Justification::centred);
+        }
+
+        const float axisMultipliers[] = { 1.0f, 2.0f, 5.0f };
+
+        for (int decade = 1; decade <= 5; ++decade)
+        {
+            const float base = std::pow (10.0f, (float) decade);
+
+            for (const float multiplier : axisMultipliers)
+            {
+                const float hz = multiplier * base;
+
+                if (hz < rangeLow * 0.999f || hz > rangeHigh * 1.001f)
+                    continue;
+
+                const float x = xFor (fractionForHz (hz));
+                g.drawText (formatHzShort (hz),
+                            juce::Rectangle<float> (x - 16.0f, plot.getBottom() + 1.0f, 32.0f, 12.0f),
+                            juce::Justification::centred);
+            }
+        }
+
         if (cursorActive && plot.contains (cursorPosition))
         {
             const float fraction = juce::jlimit (0.0f, 1.0f,
@@ -1141,14 +1145,20 @@ public:
                 + "   \xce\x94 " + (snapshotDifference >= 0.0f ? "+" : "")
                 + juce::String (snapshotDifference, 1) + " dB";
 
-            constexpr float boxWidth = 196.0f;
-            const float boxHeight = 34.0f
-                                    + (hasReference ? 12.0f : 0.0f)
-                                    + (hasSelectedSnapshot ? 12.0f : 0.0f);
+            // Scaled with the font: at 125/150 % the fixed 196 px box cut the
+            // values off with an ellipsis.
+            const bool stereoReadout = showStereoField && hasStereoField;
+            const float boxWidth = 196.0f * uiScale;
+            const float lineHeight = 12.0f * uiScale;
+            const float boxHeight = 34.0f * uiScale
+                                    + (hasReference ? lineHeight : 0.0f)
+                                    + (hasSelectedSnapshot ? lineHeight : 0.0f)
+                                    + (stereoReadout ? lineHeight : 0.0f);
 
-            const float rawX = x > plot.getCentreX() ? x - boxWidth - 10.0f : x + 10.0f;
-            const float boxX = juce::jlimit (plot.getX() + 4.0f,
-                                             plot.getRight() - boxWidth - 4.0f, rawX);
+            const float gapX = 10.0f * uiScale;
+            const float rawX = x > plot.getCentreX() ? x - boxWidth - gapX : x + gapX;
+            const float boxX = juce::jlimit (plot.getX() + 4.0f * uiScale,
+                                             plot.getRight() - boxWidth - 4.0f * uiScale, rawX);
             const juce::Rectangle<float> box (boxX, plot.getY() + 48.0f * uiScale + 4.0f,
                                               boxWidth, boxHeight);
 
@@ -1157,71 +1167,42 @@ public:
             g.setColour (theme::text.withAlpha (0.14f));
             g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
 
-            auto textArea = box.reduced (7.0f, 4.0f);
+            auto textArea = box.reduced (7.0f * uiScale, 4.0f * uiScale);
 
             g.setFont (theme::detailMonoFont (10.0f, uiScale));
             g.setColour (theme::text);
-            g.drawText (line1, textArea.removeFromTop (12.0f), juce::Justification::centredLeft);
+            g.drawText (line1, textArea.removeFromTop (lineHeight), juce::Justification::centredLeft);
 
             g.setColour (theme::textDim);
-            g.drawText (line2, textArea.removeFromTop (12.0f), juce::Justification::centredLeft);
+            g.drawText (line2, textArea.removeFromTop (lineHeight), juce::Justification::centredLeft);
 
             if (hasReference)
             {
                 g.setColour (theme::text.withAlpha (0.8f));
-                g.drawText (line3, textArea.removeFromTop (12.0f),
+                g.drawText (line3, textArea.removeFromTop (lineHeight),
                             juce::Justification::centredLeft);
             }
 
             if (hasSelectedSnapshot)
             {
                 g.setColour (snapshotColour (selectedSnapshot));
-                g.drawText (snapshotLine, textArea.removeFromTop (12.0f),
+                g.drawText (snapshotLine, textArea.removeFromTop (lineHeight),
+                            juce::Justification::centredLeft);
+            }
+
+            if (stereoReadout)
+            {
+                const float corr = levelAt (stereoCorrelation, fraction);
+                const float sideMid = levelAt (stereoSideMid, fraction);
+
+                g.setColour (theme::textDim);
+                g.drawText ("corr " + juce::String (corr, 2) + "   S/M "
+                                + juce::String (sideMid, 1) + " dB",
+                            textArea.removeFromTop (lineHeight),
                             juce::Justification::centredLeft);
             }
         }
 
-        // Fullscreen toggle. This used to be a bare 1 px square at 26% alpha,
-        // which nobody found, so it is a real button now: a plate, a border and
-        // four corner brackets. When the FFT fills the window the plate turns
-        // accent so the same corner reads as the way back.
-        {
-            const auto button = expandButtonArea();
-            const float radius = 4.5f * uiScale;
-            const float hot = expandHover || fftExpanded;
-
-            g.setColour (fftExpanded ? theme::accent.withAlpha (0.88f)
-                                     : theme::bg.withAlpha (hot ? 0.55f : 0.34f));
-            g.fillRoundedRectangle (button, radius);
-
-            g.setColour (fftExpanded ? theme::accent
-                                     : (expandHover ? theme::accent : theme::panelLine)
-                                           .withAlpha (hot ? 0.90f : 0.55f));
-            g.drawRoundedRectangle (button.reduced (0.5f), radius, 1.0f);
-
-            auto glyph = button.reduced (button.getWidth() * 0.24f);
-            const float arm = glyph.getWidth() * 0.42f;
-            const float thick = juce::jmax (1.0f, 1.3f * uiScale);
-
-            g.setColour ((fftExpanded ? theme::bg
-                                      : (expandHover ? theme::accent : theme::textDim))
-                             .withAlpha (fftExpanded ? 0.95f : (hot ? 0.95f : 0.75f)));
-
-            const auto stroke = [&] (float x1, float y1, float x2, float y2)
-            {
-                g.drawLine (x1, y1, x2, y2, thick);
-            };
-
-            // Brackets pointing out of the square: the usual "go fullscreen" glyph.
-            stroke (glyph.getX(), glyph.getY(), glyph.getX() + arm, glyph.getY());
-            stroke (glyph.getX(), glyph.getY(), glyph.getX(), glyph.getY() + arm);
-            stroke (glyph.getRight(), glyph.getY(), glyph.getRight() - arm, glyph.getY());
-            stroke (glyph.getRight(), glyph.getY(), glyph.getRight(), glyph.getY() + arm);
-            stroke (glyph.getX(), glyph.getBottom(), glyph.getX() + arm, glyph.getBottom());
-            stroke (glyph.getX(), glyph.getBottom(), glyph.getX(), glyph.getBottom() - arm);
-            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight() - arm, glyph.getBottom());
-            stroke (glyph.getRight(), glyph.getBottom(), glyph.getRight(), glyph.getBottom() - arm);
-        }
     }
 
 private:
@@ -1231,17 +1212,7 @@ private:
             .reduced (12.0f)
             .withTrimmedTop (16.0f)
             .withTrimmedBottom (14.0f)
-            .withTrimmedRight (30.0f);
-    }
-
-    juce::Rectangle<float> expandButtonArea() const noexcept
-    {
-        const auto bounds = getLocalBounds().toFloat();
-        const float size = juce::jlimit (16.0f, 26.0f, 20.0f * uiScale);
-
-        return juce::Rectangle<float> (bounds.getRight() - size - 6.0f,
-                                       bounds.getBottom() - size - 6.0f,
-                                       size, size);
+            .withTrimmedRight (24.0f);
     }
 
     // Hit areas must be valid before the first paint, otherwise the first
@@ -1523,8 +1494,6 @@ private:
     bool showMatch = false;
     juce::StringArray matchLines;
     float uiScale = 1.0f;
-    bool fftExpanded = false;
-    bool expandHover = false;
     bool showPeakMarkers = true;
     bool showDifference = false;
     int differenceSource = 0;

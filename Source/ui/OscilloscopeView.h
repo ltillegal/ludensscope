@@ -18,7 +18,6 @@ public:
     {
         setTooltip ("Wheel: time window (speed). Shift+wheel: amplitude. Double-click: reset.");
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setData (const float* leftSamples, const float* rightSamples,
@@ -102,6 +101,9 @@ public:
             onSettingsChanged();
     }
 
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
     void mouseDoubleClick (const juce::MouseEvent&) override
     {
         windowSamples = 0;
@@ -116,7 +118,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f * uiScale);
 
@@ -133,13 +135,6 @@ public:
             : juce::String (milliseconds, milliseconds < 10.0 ? 2 : 1) + " ms";
 
         const auto plot = area;
-
-        // Only the window length stays as a label; everything else is gone.
-        g.setFont (theme::detailMonoFont (8.0f, uiScale));
-        g.setColour (theme::textDim.withAlpha (0.65f));
-        g.drawText (windowText, plot.withTrimmedRight (2.0f * us).withTrimmedTop (1.0f * us)
-                                    .removeFromTop (9.0f * us),
-                    juce::Justification::topRight);
 
         g.setColour (theme::grid);
         g.drawHorizontalLine ((int) plot.getCentreY(), plot.getX(), plot.getRight());
@@ -264,6 +259,26 @@ public:
 
         drawChannel (right, theme::cold);
         drawChannel (left, theme::accent);
+
+        // Drawn last, on top of the waveform: a bare "3.20 s" in the corner read
+        // as an artefact and did not say what it was. The window length only
+        // matters while you are changing it, so it is a labelled badge, and only
+        // while the pointer is over the scope.
+        if (isMouseOver())
+        {
+            const juce::String badge ("WINDOW  " + windowText);
+            const float badgeWidth = (float) badge.length() * 4.9f * us + 10.0f * us;
+            const juce::Rectangle<float> chip (plot.getRight() - badgeWidth - 2.0f * us,
+                                               plot.getY() + 2.0f * us,
+                                               badgeWidth, 11.0f * us);
+
+            g.setColour (theme::bg.withAlpha (0.85f));
+            g.fillRoundedRectangle (chip, 3.0f * us);
+            g.setColour (theme::text.withAlpha (0.92f));
+            g.setFont (theme::detailMonoFont (8.0f, uiScale));
+            g.drawText (badge, chip.reduced (3.0f * us, 0.0f),
+                        juce::Justification::centredRight);
+        }
 
     }
 

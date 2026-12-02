@@ -1,5 +1,74 @@
 # Changelog
 
+## 1.3.11
+
+- The tooltip over the spectrum no longer grows on every mouse move. The stereo
+  readout (band correlation and side/mid level) was appended to the tooltip
+  text, and JUCE keeps the height a tooltip was first shown with, so the extra
+  line was cut in half at the bottom edge. The tooltip is static again and the
+  readout is the fifth line of the inspector box next to the cursor.
+
+## 1.3.10
+
+- The spectrum's right edge behaves. The plot was painted with a 30 px right
+  inset while the hit area used 24, so hovering, the frequency readout and
+  Shift/Alt solo were 6 px off near 20 kHz; both use 24 now, which is also the
+  width the dB labels are drawn in.
+- Loading a project with MATCH off no longer keeps the reference gain the
+  previous session left on the processor: the level match is cleared when the
+  state is restored.
+- The reference length limit is documented as it works: 10 minutes or 256 MiB
+  per slot, whichever comes first - the analysis stops at either.
+- `release.yml` serialises runs per tag, so a tag push and a manual run cannot
+  publish two releases for the same version.
+
+## 1.3.9
+
+- The spectrum has its axes back. The dB and frequency labels were drawn inside
+  the plot's rounded-corner clip, so everything outside the plot rectangle was
+  cut off and the margins reserved for them stayed empty. The dB scale sits in a
+  24 px gutter now (6 px narrower, so the plot gains that width) and the top and
+  bottom labels are clamped inside the plot.
+- The waterfall is all data: no title, no colour legend, the image takes the
+  whole block and keeps only the panel's 8 px inset.
+- The reference strip matches the rest of the interface: the waveform is a
+  min/max envelope with a filled body and a stroke, drawn the way the
+  oscilloscope draws its trace and at 1024 columns instead of 256; the play,
+  LOOP, MIX, MATCH, MIRROR and REF FILE controls use the rail buttons' corner
+  radius instead of being pills; and the block keeps the same slim inset.
+- MATCH moves the drawn reference curve and its p10-p90 band by the same LUFS
+  difference it already applied to playback: with MATCH the curve sits on the
+  ORIG loudness, without it on the reference's own level.
+- The stored reference curve uses the REF button's accent colour, so it follows
+  the theme with it.
+- PRO keeps the reference strip under the fullscreen FFT; the new
+  `OPTIONS -> Display -> Reference in fullscreen` toggle turns that off.
+- Panels no longer cache themselves as images, and each panel fills its own
+  rounded corners, so the corners stop showing leftover pixels from the window
+  buffer after a display change.
+- The guide-zone sets are congruent now. Hip-Hop left 3-5 kHz uncovered, R&B
+  left 4-6 kHz and had two internal overlaps, Lo-Fi overlapped its own kick/bass
+  and mid/vocal bands and stopped at 16 kHz, Jazz overlapped its low/bass and
+  piano/horn bands, Metal was an exact copy of Rock, and five sets started above
+  20 Hz. Every set is a contiguous 20 Hz - 20 kHz partition and Metal has its own
+  guitar/vocal split. Switching sets drops an active band solo, which used to
+  keep filtering the output to a range from the previous set.
+- CI: a push to main builds Linux and Windows only (macOS is billed x10 and runs
+  on pull requests and releases), and both workflows cache the compiler.
+
+## 1.3.8
+
+- The waterfall's "older ↑ 12.0 s" label no longer renders as "â†‘". The arrow is
+  UTF-8 and the literal went through the Latin-1 string constructor; it is built
+  through `fromUTF8` now, which is the same fix any other non-ASCII label needs.
+- The fullscreen FFT toggle moved out of the corner of the spectrum plot into the
+  button rail (`FULL`). In the corner it read as part of the waterfall, sat on
+  top of the FFT and took the plot's corner; `E`, `Esc` and
+  `OPTIONS → Display → Fullscreen FFT` still do the same thing.
+- The oscilloscope's window length is a labelled badge — `WINDOW 3.20 s` — that
+  appears only while the pointer is over the scope, instead of a bare "3.20 s"
+  floating over the waveform with no explanation.
+
 ## 1.3.7
 
 - Linux now ships an arm64 package next to x86_64: `LudensScope-linux-arm64.deb`

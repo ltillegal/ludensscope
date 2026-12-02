@@ -143,6 +143,8 @@ private:
     void applyViewSettings (const LudensScopeProcessor::ViewSettings& settings);
     void saveViewSettings();
     void applyReferenceSettings();
+    void refreshReferenceCurve();
+    float computeMatchOffsetDb() const;
     void selectReferenceSlot (int slot);
     void toggleLevelMatch();
     void toggleMirror();
@@ -206,6 +208,7 @@ private:
     juce::TextButton spanButton { "SPAN 10" };
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
+    juce::TextButton fullButton { "FULL" };
 
     int timingPreset = 1;
     int guidePreset = 0;
@@ -290,6 +293,13 @@ private:
 
     std::array<float, SpectrumAnalyzer::numBins> referenceDb {};
     bool hasReference = false;
+    // MATCH shifts the drawn reference curve onto the ORIG loudness; without it
+    // the curve stays at the reference's own level.
+    float referenceMatchOffsetDb = 0.0f;
+    std::array<float, SpectrumAnalyzer::numBins> referenceDbMatched {};
+    std::array<float, SpectrumAnalyzer::numBins> referenceLowMatched {};
+    std::array<float, SpectrumAnalyzer::numBins> referenceHighMatched {};
+    bool fullscreenReference = true;
 
     std::array<std::array<float, LudensScopeProcessor::snapshotBins>,
                LudensScopeProcessor::snapshotSlots> snapshots {};

@@ -18,7 +18,6 @@ public:
     MeterPanel()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setUiScale (float scale) noexcept
@@ -240,7 +239,7 @@ public:
         const auto bounds = juce::Rectangle<float> (
             0.0f, 0.0f, (float) getWidth() / uiScale, (float) getHeight() / uiScale);
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (14.0f);
 
@@ -759,9 +758,13 @@ private:
 
         // The genre labels themselves stay ASCII; only the caption needs
         // UTF-8, so build it through fromUTF8 instead of the const char*
-        // constructor.
-        g.drawText (juce::String::fromUTF8 ("типично ")
-                        + juce::String (genreInfo->lufsMedian, 1),
+        // constructor. A proper minus sign reads better at this size than
+        // the ASCII hyphen the number formatting produces.
+        const juce::String value = juce::String (genreInfo->lufsMedian, 1)
+                                       .replace ("-", juce::String::fromUTF8 ("\u2212"));
+
+        g.setColour (theme::text.withAlpha (0.8f));
+        g.drawText (juce::String::fromUTF8 ("типично ") + value,
                     row, juce::Justification::centredRight);
     }
 

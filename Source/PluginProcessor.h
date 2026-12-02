@@ -100,7 +100,7 @@ public:
     std::int64_t referenceLengthSamples() const noexcept { return referenceLength.load(); }
     float referenceLufs() const noexcept { return referenceLufsValue.load(); }
 
-    // min/max envelope for the reference transport, 256 columns.
+    // min/max envelope for the reference transport, referenceWaveformColumns.
     const std::vector<float>& referenceWaveform() const noexcept { return referenceWaveformData; }
 
     void rebuildReferenceWaveform();
@@ -168,6 +168,8 @@ public:
 
     // FFT snapshots (UI state, persisted in the project).
     static constexpr int snapshotBins = SpectrumAnalyzer::numBins;
+    // Resolution of the reference waveform preview: columns of min/max pairs.
+    static constexpr int referenceWaveformColumns = 1024;
     static constexpr int snapshotSlots = 4;
 
     void setSnapshot (int slot, const float* levelsDb);
@@ -222,6 +224,7 @@ public:
         int showMatch = 0;
         int uiScalePercent = 0;
         int genreProfile = 0;
+        int fullscreenReference = 1;
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }
@@ -303,7 +306,6 @@ private:
     float referenceMix = 0.0f;
     float referenceCurrentGain = 1.0f;
 
-    static constexpr int referenceWaveformColumns = 256;
     std::vector<float> referenceWaveformData;
 
     struct ReferenceSlotInfo

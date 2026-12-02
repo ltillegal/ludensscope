@@ -14,7 +14,6 @@ public:
     VectorScopeView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
 public:
@@ -41,7 +40,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f * uiScale);
 

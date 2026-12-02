@@ -19,7 +19,6 @@ public:
     VuMeterView()
     {
         setOpaque (true);
-        setBufferedToImage (true);
     }
 
     void setUiScale (float scale) noexcept
@@ -158,7 +157,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
 
-        theme::drawPanel (g, bounds);
+        theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         const float scale = juce::jlimit (0.72f, 1.25f, (float) getHeight() / 165.0f) * uiScale;
         auto area = bounds.reduced (8.0f * scale);
