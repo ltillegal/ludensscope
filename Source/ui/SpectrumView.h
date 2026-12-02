@@ -232,8 +232,9 @@ public:
             const auto chip = genreChipRect();
             const float arrow = 16.0f * uiScale;
 
-            if (chip.withWidth (arrow).contains (e.position)
-                || chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
+            if (! chip.isEmpty()
+                && (chip.withWidth (arrow).contains (e.position)
+                    || chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position)))
             {
                 setMouseCursor (juce::MouseCursor::PointingHandCursor);
             }
@@ -319,18 +320,22 @@ public:
         if (genreIndex >= 0 && genreprofiles::count() > 0)
         {
             const auto chip = genreChipRect();
-            const float arrow = 16.0f * uiScale;
 
-            if (chip.withWidth (arrow).contains (e.position))
+            if (! chip.isEmpty())
             {
-                if (onGenreStep) onGenreStep (-1);
-                return;
-            }
+                const float arrow = 16.0f * uiScale;
 
-            if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
-            {
-                if (onGenreStep) onGenreStep (1);
-                return;
+                if (chip.withWidth (arrow).contains (e.position))
+                {
+                    if (onGenreStep) onGenreStep (-1);
+                    return;
+                }
+
+                if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
+                {
+                    if (onGenreStep) onGenreStep (1);
+                    return;
+                }
             }
         }
 
@@ -386,6 +391,8 @@ public:
         g.drawText ("SPECTRUM  " + rangeText()
                         + (showStereoField && hasStereoField ? "   + STEREO" : juce::String()),
                     titleRow, juce::Justification::centredLeft);
+
+        drawGenreChip (g);
 
         // Snapshot slots A-D, scaled with the rest of the UI.
         const float snapScale = uiScale;
@@ -1259,12 +1266,63 @@ private:
         return theme::accent2.interpolatedWith (theme::accent, (corr - 0.5f) / 0.5f);
     }
 
+    // The genre chip lives in the header, left of the SNAP slots: inside the
+    // plot it collided with the "reference is a pro feature" badge in Lite.
     juce::Rectangle<float> genreChipRect() const noexcept
     {
-        const auto plot = plotArea();
-        const float w = 186.0f * uiScale;
-        return { plot.getRight() - w - 10.0f * uiScale, plot.getY() + 8.0f * uiScale,
-                 w, 20.0f * uiScale };
+        const auto titleRow = getLocalBounds().toFloat().reduced (12.0f).removeFromTop (16.0f);
+        const float s = uiScale;
+        const float snapX = titleRow.getRight() - (44.0f + 112.0f) * s;
+
+        // The chip must never run into the panel title, which grows with the
+        // range and the stereo suffix: measure it and shrink, then give up.
+        const juce::String title = "SPECTRUM  " + rangeText()
+                                 + (showStereoField && hasStereoField ? "   + STEREO" : juce::String());
+        const float titleWidth = juce::GlyphArrangement::getStringWidth (
+            theme::detailFont (10.5f, uiScale), title);
+        const float titleEnd = titleRow.getX() + titleWidth + 10.0f * s;
+
+        const float room = snapX - 18.0f * s - titleEnd;
+        const float w = juce::jmin (124.0f * s, room);
+
+        if (w < 74.0f * s)
+            return {};
+
+        return { snapX - 18.0f * s - w, titleRow.getY() + 1.0f * s, w, 14.0f * s };
+    }
+
+    void drawGenreChip (juce::Graphics& g) const
+    {
+        if (genreIndex < 0 || genreprofiles::count() == 0)
+            return;
+
+        const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1, genreIndex)];
+
+        if (gp == nullptr)
+            return;
+
+        const auto chip = genreChipRect();
+
+        if (chip.isEmpty())
+            return;
+
+        const float arrow = 12.0f * uiScale;
+
+        g.setColour (theme::panel.withAlpha (0.75f));
+        g.fillRoundedRectangle (chip, 4.0f);
+        g.setColour (theme::panelLine.withAlpha (0.7f));
+        g.drawRoundedRectangle (chip.reduced (0.5f), 4.0f, 1.0f);
+
+        g.setFont (theme::detailFont (8.0f, uiScale));
+        g.setColour (theme::textDim);
+        g.drawText ("<", chip.withWidth (arrow), juce::Justification::centred);
+        g.drawText (">", chip.withTrimmedLeft (chip.getWidth() - arrow),
+                    juce::Justification::centred);
+
+        g.setColour (theme::text);
+        g.drawText (juce::String (gp->label) + " n=" + juce::String (gp->measured),
+                    chip.withTrimmedLeft (arrow).withTrimmedRight (arrow),
+                    juce::Justification::centred);
     }
 
     // Genre corridor: the shaded p10-p90 band and its median, level-anchored to
@@ -1274,7 +1332,7 @@ private:
     void drawGenreCorridor (juce::Graphics& g, juce::Rectangle<float> plot,
                             XFor&& xFor, YFor&& yFor, bool medianOnly)
     {
-        if (genreIndex < 0 || genreprofiles::count() == 0 || hasReference)
+        if (genreIndex < 0 || genreprofiles::count() == 0)
             return;
 
         const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1, genreIndex)];
@@ -1340,37 +1398,26 @@ private:
 
         band.closeSubPath();
 
+        // With a user reference loaded the genre corridor stays on screen but
+        // fades back: two competing references are unreadable, yet the genre
+        // chip has to keep doing something.
+        const float fade = hasReference ? 0.45f : 1.0f;
+
         if (! medianOnly)
         {
-            g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.14f), plot.getY(),
-                                                               theme::accent.withAlpha (0.015f), plot.getBottom()));
+            g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.14f * fade), plot.getY(),
+                                                               theme::accent.withAlpha (0.015f * fade), plot.getBottom()));
             g.fillPath (band);
 
-            g.setColour (theme::accent.withAlpha (0.16f));
+            g.setColour (theme::accent.withAlpha (0.16f * fade));
             g.strokePath (band, juce::PathStrokeType (0.9f));
             return;
         }
 
-        g.setColour (theme::accent2.withAlpha (0.85f));
+        g.setColour (theme::accent2.withAlpha (0.85f * fade));
         g.strokePath (median, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
                                                     juce::PathStrokeType::rounded));
 
-        const auto chip = genreChipRect();
-        g.setColour (theme::bg.withAlpha (0.55f));
-        g.fillRoundedRectangle (chip, 5.0f);
-        g.setColour (theme::panelLine.withAlpha (0.7f));
-        g.drawRoundedRectangle (chip.reduced (0.5f), 5.0f, 1.0f);
-
-        g.setFont (theme::detailFont (8.5f, uiScale));
-        g.setColour (theme::textDim);
-        g.drawText ("<", chip.withWidth (14.0f * uiScale), juce::Justification::centred);
-        g.drawText (">", chip.withTrimmedLeft (chip.getWidth() - 14.0f * uiScale),
-                    juce::Justification::centred);
-
-        g.setColour (theme::text);
-        g.drawText (juce::String (gp->label) + "  n=" + juce::String (gp->measured),
-                    chip.withTrimmedLeft (14.0f * uiScale).withTrimmedRight (14.0f * uiScale),
-                    juce::Justification::centred);
     }
 
     float levelAt (const std::array<float, numBins>& data, float fraction) const noexcept
