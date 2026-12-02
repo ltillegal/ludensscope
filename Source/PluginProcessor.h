@@ -100,7 +100,7 @@ public:
     std::int64_t referenceLengthSamples() const noexcept { return referenceLength.load(); }
     float referenceLufs() const noexcept { return referenceLufsValue.load(); }
 
-    // min/max envelope for the reference transport, 256 columns.
+    // min/max envelope for the reference transport, referenceWaveformColumns.
     const std::vector<float>& referenceWaveform() const noexcept { return referenceWaveformData; }
 
     void rebuildReferenceWaveform();

@@ -388,7 +388,7 @@ public:
 
         g.drawText ("dBFS", titleRow, juce::Justification::centredRight);
 
-        const auto plot = area.withTrimmedBottom (14.0f).withTrimmedRight (30.0f);
+        const auto plot = area.withTrimmedBottom (14.0f).withTrimmedRight (24.0f);
 
         constexpr float minDb = -96.0f;
         constexpr float maxDb = 0.0f;

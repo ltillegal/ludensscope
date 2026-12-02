@@ -193,9 +193,9 @@ cmake --build --preset dev -j$(nproc)
    up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
    makes the reference follow the DAW transport. The path, curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
-   if it is missing the curve remains for comparison. Each slot holds at most
-   256 MiB — about 11.5 minutes of 48 kHz stereo — and the four slots share
-   768 MiB; a longer file is truncated to fit and a dialog says so.
+   if it is missing the curve remains for comparison. A reference is capped at
+   10 minutes and at 256 MiB per slot (768 MiB across the four), whichever comes
+   first; a longer file is truncated and a dialog says so.
 
    `FREEZE` stops the frame; `RESET` clears peaks, loudness, the selected
    snapshot, the reference and the counters; `UNDO` restores the state from
@@ -356,7 +356,7 @@ Notes:
 - For distribution to other people use a Developer ID + notarisation. Ad-hoc
   signing is enough for personal use.
 - VST3 and AUv2 are built; AAX and AUv3 (App Extension) are not.
-- CI compiles and tests the macOS build on pull requests and releases; day-to-day use is on macOS Sequoia with Cubase 16.
+- CI builds and tests the macOS plug-in on pull requests; release tags build and package it, but the release workflow does not run the tests. Day-to-day use is on macOS Sequoia with Cubase 16.
 
 ## Limitations
 

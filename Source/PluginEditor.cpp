@@ -2045,6 +2045,15 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
         clearTargetCurve();
 
     levelMatch = full && settings.levelMatch != 0;
+
+    // A project restored with MATCH off must not inherit the reference gain the
+    // previous session left on the processor.
+    if (! levelMatch)
+    {
+        processor.setReferenceGainDb (0.0f);
+        referenceMatchOffsetDb = 0.0f;
+    }
+
     mirror = full && settings.mirror != 0;
     processor.setReferenceMirror (mirror);
 

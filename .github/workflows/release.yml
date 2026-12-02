@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# A tag push and a manual run for the same tag must not publish twice.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: ${{ matrix.name }}
