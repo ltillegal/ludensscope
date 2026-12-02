@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.10
+
+- The spectrum's right edge behaves. The plot was painted with a 30 px right
+  inset while the hit area used 24, so hovering, the frequency readout and
+  Shift/Alt solo were 6 px off near 20 kHz; both use 24 now, which is also the
+  width the dB labels are drawn in.
+- Loading a project with MATCH off no longer keeps the reference gain the
+  previous session left on the processor: the level match is cleared when the
+  state is restored.
+- The reference length limit is documented as it works: 10 minutes or 256 MiB
+  per slot, whichever comes first - the analysis stops at either.
+- `release.yml` serialises runs per tag, so a tag push and a manual run cannot
+  publish two releases for the same version.
+
 ## 1.3.9
 
 - The spectrum has its axes back. The dB and frequency labels were drawn inside
