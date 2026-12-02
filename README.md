@@ -121,7 +121,7 @@ cmake --build --preset dev -j$(nproc)
 ## Usage
 
 1. Put the plugin on the master bus or a group.
-2. Spectrum: log axis, dBFS scale, the yellow line is peak hold. Mouse wheel
+2. Spectrum: log axis, dBFS scale, the thin amber line is peak hold. Mouse wheel
    over the spectrum zooms octaves around the cursor; double-click resets to
    the full range (20 Hz – 20 kHz). The `SPAN` button cycles 10/8/6/4/2/1
    octaves; the waterfall follows the visible range. Hover to read frequency,
@@ -137,6 +137,11 @@ cmake --build --preset dev -j$(nproc)
    20 kHz partition, so a solo always selects one range. `FULL` (or `E`) fills
    the window with the spectrum; in PRO the reference strip stays at the bottom,
    and `OPTIONS → Display → Reference in fullscreen` turns that off.
+
+   The genre chip in the header is a dropdown; the six metal profiles live
+   under `METAL`. The solid amber line and its band are the genre corridor
+   (median and p10-p90, 25 Hz - 20 kHz). With a reference loaded, a small
+   legend in the plot's top-right corner names LIVE / GENRE / REF.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -179,8 +184,9 @@ cmake --build --preset dev -j$(nproc)
    selected slot.
 
    Reference: `REF FILE` loads wav/aiff/flac (or drop a file onto the plugin
-   window). The averaged curve is drawn in the `REF` button's colour; a
-   full-width reference strip at the bottom holds the waveform, the loop
+   window). The averaged curve is drawn as a light dashed line with a faint
+   p10-p90 band; a full-width reference strip at the bottom holds the
+   waveform, the loop
    region (drag the wave to select, drag its edges separately, double-click
    for the whole file), the playhead, play/`LOOP`/`REF-MIX`/`MATCH`/`MIRROR`,
    time, name and LUFS. There are **four reference slots A–D** with a switch

@@ -397,12 +397,13 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     spectrumView.setGuideZones (guidePresets()[0].zones);
 
-    spectrumView.onGenreStep = [this] (int delta)
+    spectrumView.onGenreSelect = [this] (int index)
     {
         const int count = juce::jmax (1, genreprofiles::count());
-        genreProfileIndex = ((genreProfileIndex + delta) % count + count) % count;
+        genreProfileIndex = ((index % count) + count) % count;
         spectrumView.setGenreProfile (genreProfileIndex);
         meterPanel.setGenreInfo (genreProfileIndex);
+        saveViewSettings();
         repaint();
     };
 

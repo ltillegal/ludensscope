@@ -162,7 +162,8 @@ public:
 
     int getGenreProfile() const noexcept { return genreIndex; }
 
-    std::function<void (int)> onGenreStep;
+    // Absolute genre index chosen from the header dropdown.
+    std::function<void (int)> onGenreSelect;
 
     void setReferencePlaceholder (const juce::String& text)
     {
@@ -230,17 +231,22 @@ public:
         if (! overSnapshot && genreIndex >= 0 && genreprofiles::count() > 0)
         {
             const auto chip = genreChipRect();
-            const float arrow = 16.0f * uiScale;
 
-            if (! chip.isEmpty()
-                && (chip.withWidth (arrow).contains (e.position)
-                    || chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position)))
+            if (! chip.isEmpty() && chip.contains (e.position))
             {
                 setMouseCursor (juce::MouseCursor::PointingHandCursor);
+                setTooltip ("Genre profile: click to choose from the list. "
+                            "Amber line = genre median, band = p10-p90.");
             }
             else if (plotArea().contains (e.position))
             {
                 setMouseCursor (juce::MouseCursor::CrosshairCursor);
+                setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
+            }
+            else
+            {
+                setMouseCursor (juce::MouseCursor::NormalCursor);
+                setTooltip (juce::String());
             }
         }
         else if (overSnapshot)
@@ -315,27 +321,15 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        // Genre chip arrows: < cycles back, > cycles forward. Clicking the
-        // middle of the chip does nothing.
+        // The whole genre chip is a dropdown.
         if (genreIndex >= 0 && genreprofiles::count() > 0)
         {
             const auto chip = genreChipRect();
 
-            if (! chip.isEmpty())
+            if (! chip.isEmpty() && chip.contains (e.position))
             {
-                const float arrow = 16.0f * uiScale;
-
-                if (chip.withWidth (arrow).contains (e.position))
-                {
-                    if (onGenreStep) onGenreStep (-1);
-                    return;
-                }
-
-                if (chip.withTrimmedLeft (chip.getWidth() - arrow).contains (e.position))
-                {
-                    if (onGenreStep) onGenreStep (1);
-                    return;
-                }
+                showGenreMenu();
+                return;
             }
         }
 
@@ -730,9 +724,10 @@ public:
                 }
 
                 band.closeSubPath();
-                // The stored reference follows the REF button's colour, so a
-                // theme change moves both together.
-                g.setColour (theme::accent.withAlpha (0.07f));
+                // The reference is neutral on purpose: the live curve is
+                // already accent, and two cyan lines read as one. The legend
+                // names both.
+                g.setColour (theme::text.withAlpha (0.05f));
                 g.fillPath (band);
             }
 
@@ -752,7 +747,7 @@ public:
             juce::Path dashed;
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, referencePath, dashes, 2);
 
-            g.setColour (theme::accent.withAlpha (0.90f));
+            g.setColour (theme::text.withAlpha (0.85f));
             g.strokePath (dashed, juce::PathStrokeType (1.0f));
         }
         else if (referencePlaceholder.isNotEmpty())
@@ -1011,6 +1006,8 @@ public:
             }
         }
 
+        drawSpectrumLegend (g, plot);
+
         g.restoreState();
 
         // The axis labels sit outside the plot rectangle, so they have to be
@@ -1266,6 +1263,102 @@ private:
         return theme::accent2.interpolatedWith (theme::accent, (corr - 0.5f) / 0.5f);
     }
 
+    // The six metal profiles share one submenu instead of stretching the
+    // top-level list. The labels are ASCII (the generated header guarantees
+    // that), so the const char* constructor is safe here.
+    static bool isMetalGenre (int index) noexcept
+    {
+        if (index < 0 || index >= genreprofiles::count())
+            return false;
+
+        const auto* gp = genreprofiles::all[index];
+
+        if (gp == nullptr)
+            return false;
+
+        const juce::String label (gp->label);
+        return label == "thrash" || label == "heavy" || label == "death"
+            || label == "doom" || label == "core" || label == "black";
+    }
+
+    void showGenreMenu()
+    {
+        const int count = genreprofiles::count();
+
+        if (count <= 0)
+            return;
+
+        juce::PopupMenu metal;
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Genre profile");
+
+        for (int i = 0; i < count; ++i)
+        {
+            const auto* gp = genreprofiles::all[i];
+
+            if (gp == nullptr || ! isMetalGenre (i))
+                continue;
+
+            metal.addItem (i + 1,
+                           juce::String (gp->name) + "   n=" + juce::String (gp->measured),
+                           true, i == genreIndex);
+        }
+
+        bool metalAdded = false;
+
+        for (int i = 0; i < count; ++i)
+        {
+            const auto* gp = genreprofiles::all[i];
+
+            if (gp == nullptr)
+                continue;
+
+            if (isMetalGenre (i))
+            {
+                if (! metalAdded)
+                {
+                    if (metal.getNumItems() > 0)
+                        menu.addSubMenu ("METAL", metal);
+
+                    metalAdded = true;
+                }
+
+                continue;
+            }
+
+            menu.addItem (i + 1,
+                          juce::String (gp->name) + "   n=" + juce::String (gp->measured),
+                          true, i == genreIndex);
+        }
+
+        if (! metalAdded && metal.getNumItems() > 0)
+            menu.addSubMenu ("METAL", metal);
+
+        const auto chip = genreChipRect();
+        auto options = juce::PopupMenu::Options().withTargetComponent (this);
+
+        if (! chip.isEmpty())
+            options = options.withTargetScreenArea (localAreaToGlobal (chip.toNearestInt()));
+
+        juce::Component::SafePointer<SpectrumView> safe (this);
+
+        menu.showMenuAsync (options, [safe] (int result)
+        {
+            if (safe == nullptr || result <= 0)
+                return;
+
+            const int index = result - 1;
+
+            if (index < 0 || index >= genreprofiles::count())
+                return;
+
+            if (safe->onGenreSelect)
+                safe->onGenreSelect (index);
+            else
+                safe->setGenreProfile (index);
+        });
+    }
+
     // The genre chip lives in the header, left of the SNAP slots: inside the
     // plot it collided with the "reference is a pro feature" badge in Lite.
     juce::Rectangle<float> genreChipRect() const noexcept
@@ -1285,7 +1378,9 @@ private:
         const float room = snapX - 18.0f * s - titleEnd;
         const float w = juce::jmin (124.0f * s, room);
 
-        if (w < 74.0f * s)
+        // If the header cannot hold the labelled chip, keep a compact
+        // dropdown button instead of dropping the genre selector entirely.
+        if (w < 24.0f * s)
             return {};
 
         return { snapX - 18.0f * s - w, titleRow.getY() + 1.0f * s, w, 14.0f * s };
@@ -1306,28 +1401,110 @@ private:
         if (chip.isEmpty())
             return;
 
-        const float arrow = 12.0f * uiScale;
-
         g.setColour (theme::panel.withAlpha (0.75f));
         g.fillRoundedRectangle (chip, 4.0f);
         g.setColour (theme::panelLine.withAlpha (0.7f));
         g.drawRoundedRectangle (chip.reduced (0.5f), 4.0f, 1.0f);
 
-        g.setFont (theme::detailFont (8.0f, uiScale));
-        g.setColour (theme::textDim);
-        g.drawText ("<", chip.withWidth (arrow), juce::Justification::centred);
-        g.drawText (">", chip.withTrimmedLeft (chip.getWidth() - arrow),
-                    juce::Justification::centred);
+        const bool compact = chip.getWidth() < 74.0f * uiScale;
 
-        g.setColour (theme::text);
-        g.drawText (juce::String (gp->label) + " n=" + juce::String (gp->measured),
-                    chip.withTrimmedLeft (arrow).withTrimmedRight (arrow),
-                    juce::Justification::centred);
+        if (! compact)
+        {
+            const auto font = theme::detailFont (8.0f, uiScale);
+            const juce::String label (gp->label);
+            const juce::String withCount = label + "  n=" + juce::String (gp->measured);
+            auto textArea = chip.withTrimmedLeft (6.0f * uiScale)
+                                .withTrimmedRight (14.0f * uiScale);
+            const juce::String text = juce::GlyphArrangement::getStringWidth (font, withCount)
+                                              < textArea.getWidth()
+                                          ? withCount : label;
+
+            g.setFont (font);
+            g.setColour (theme::text);
+            g.drawText (text, textArea, juce::Justification::centred);
+        }
+
+        // The chip is a dropdown, not a stepper: a small chevron replaces the
+        // old < > arrows and the whole rectangle opens the genre menu.
+        const float cx = compact ? chip.getCentreX()
+                                 : chip.getRight() - 6.0f * uiScale;
+        const float cy = chip.getCentreY();
+        juce::Path chevron;
+        chevron.addTriangle (cx - 3.0f * uiScale, cy - 1.5f * uiScale,
+                             cx + 3.0f * uiScale, cy - 1.5f * uiScale,
+                             cx, cy + 2.0f * uiScale);
+        g.setColour (theme::textDim);
+        g.fillPath (chevron);
+    }
+
+    // A tiny legend for the curves that share the plot. Without it the dashed
+    // reference and the genre median are just two unexplained lines; the
+    // reference placeholder owns this corner when the reference is not loaded.
+    void drawSpectrumLegend (juce::Graphics& g, juce::Rectangle<float> plot) const
+    {
+        if ((genreIndex < 0 && ! hasReference) || referencePlaceholder.isNotEmpty())
+            return;
+
+        const float s = uiScale;
+        const int rows = 1 + (genreIndex >= 0 ? 1 : 0) + (hasReference ? 1 : 0);
+        const float rowHeight = 12.0f * s;
+        const float width = 158.0f * s;
+        const float height = 6.0f * s + rowHeight * (float) rows;
+        juce::Rectangle<float> box (plot.getRight() - width - 6.0f * s,
+                                    plot.getY() + 6.0f * s, width, height);
+
+        g.setColour (theme::bg.withAlpha (0.62f));
+        g.fillRoundedRectangle (box, 5.0f * s);
+        g.setColour (theme::panelLine.withAlpha (0.8f));
+        g.drawRoundedRectangle (box.reduced (0.5f), 5.0f * s, 1.0f);
+
+        auto row = box.reduced (7.0f * s, 3.0f * s);
+
+        const auto drawRow = [&] (const juce::String& label, juce::Colour colour,
+                                  bool dashed)
+        {
+            auto r = row.removeFromTop (rowHeight);
+            const float y = r.getCentreY();
+            const float x0 = r.getX();
+            const float x1 = r.getX() + 18.0f * s;
+
+            g.setColour (colour);
+
+            if (dashed)
+            {
+                for (float x = x0; x < x1; x += 7.0f * s)
+                    g.fillRect (x, y - 0.6f * s, 4.0f * s, 1.2f * s);
+            }
+            else
+            {
+                g.fillRect (x0, y - 0.6f * s, x1 - x0, 1.2f * s);
+            }
+
+            g.setFont (theme::detailFont (8.0f, s));
+            g.setColour (theme::textDim);
+            g.drawText (label, r.withTrimmedLeft (23.0f * s),
+                        juce::Justification::centredLeft);
+        };
+
+        drawRow ("LIVE", theme::accent, false);
+
+        if (genreIndex >= 0)
+        {
+            const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1,
+                                                              genreIndex)];
+            drawRow ("GENRE  " + (gp != nullptr ? juce::String (gp->label) : juce::String()),
+                     theme::accent2, false);
+        }
+
+        if (hasReference)
+            drawRow ("REF", theme::text, true);
     }
 
     // Genre corridor: the shaded p10-p90 band and its median, level-anchored to
     // the live spectrum over 100 Hz - 10 kHz (the profiles are normalised the
-    // same way, so only the shape comes from the data).
+    // same way, so only the shape comes from the data). The drawn corridor
+    // spans the calibrated 25 Hz - 20 kHz profile, so it reaches both edges of
+    // the plot instead of stopping abruptly at 16 kHz.
     template <typename XFor, typename YFor>
     void drawGenreCorridor (juce::Graphics& g, juce::Rectangle<float> plot,
                             XFor&& xFor, YFor&& yFor, bool medianOnly)
@@ -1357,8 +1534,10 @@ private:
 
         const float anchor = liveCount > 0 ? liveSum / (float) liveCount : 0.0f;
 
-        const float fLow = juce::jmax (rangeLow, 50.0f);
-        const float fHigh = juce::jmin (rangeHigh, 16000.0f);
+        // Draw the full calibrated profile range, not a shortened middle:
+        // a curve that stops at 16 kHz reads as broken in a 20 kHz plot.
+        const float fLow = juce::jmax (rangeLow, 25.0f);
+        const float fHigh = juce::jmin (rangeHigh, 20000.0f);
 
         if (fHigh <= fLow)
             return;
