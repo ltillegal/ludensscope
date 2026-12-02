@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.11
+
+- The tooltip over the spectrum no longer grows on every mouse move. The stereo
+  readout (band correlation and side/mid level) was appended to the tooltip
+  text, and JUCE keeps the height a tooltip was first shown with, so the extra
+  line was cut in half at the bottom edge. The tooltip is static again and the
+  readout is the fifth line of the inspector box next to the cursor.
+
 ## 1.3.10
 
 - The spectrum's right edge behaves. The plot was painted with a 30 px right
