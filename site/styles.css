@@ -904,3 +904,12 @@ h2 {
 .press-facts tr:last-child td { border-bottom: 0; }
 .press-facts td:first-child { color: var(--mute); width: 34%; }
 @media (max-width: 620px) { .press-shots { grid-template-columns: 1fr; } }
+
+/* Seasonal snowfall — the canvas is injected by app.js in December and January only */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  display: block;
+}
