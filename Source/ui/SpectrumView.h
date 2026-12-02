@@ -224,25 +224,10 @@ public:
         {
             setMouseCursor (juce::MouseCursor::CrosshairCursor);
 
-            juce::String tip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
-
-            if (showStereoField && hasStereoField)
-            {
-                const auto plot = plotArea();
-                const float fraction = juce::jlimit (0.0f, 1.0f,
-                                                     (e.position.x - plot.getX()) / plot.getWidth());
-                const float hz = frequencyForFraction (fraction);
-                const float corr = levelAt (stereoCorrelation, fraction);
-                const float sideMid = levelAt (stereoSideMid, fraction);
-
-                tip << "\n"
-                    << (hz < 1000.0f ? juce::String (juce::roundToInt (hz)) + " Hz"
-                                     : juce::String (hz / 1000.0f, 1) + " kHz")
-                    << "   corr " << juce::String (corr, 2)
-                    << "   S/M " << juce::String (sideMid, 1) << " dB";
-            }
-
-            setTooltip (tip);
+            // Keep this one static: the tooltip window keeps the height it was
+            // shown with, so a line appended per mouse move was clipped. The
+            // stereo readout lives in the inspector box instead.
+            setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
         }
         else
         {
@@ -1112,11 +1097,13 @@ public:
 
             // Scaled with the font: at 125/150 % the fixed 196 px box cut the
             // values off with an ellipsis.
+            const bool stereoReadout = showStereoField && hasStereoField;
             const float boxWidth = 196.0f * uiScale;
             const float lineHeight = 12.0f * uiScale;
             const float boxHeight = 34.0f * uiScale
                                     + (hasReference ? lineHeight : 0.0f)
-                                    + (hasSelectedSnapshot ? lineHeight : 0.0f);
+                                    + (hasSelectedSnapshot ? lineHeight : 0.0f)
+                                    + (stereoReadout ? lineHeight : 0.0f);
 
             const float gapX = 10.0f * uiScale;
             const float rawX = x > plot.getCentreX() ? x - boxWidth - gapX : x + gapX;
@@ -1150,6 +1137,18 @@ public:
             {
                 g.setColour (snapshotColour (selectedSnapshot));
                 g.drawText (snapshotLine, textArea.removeFromTop (lineHeight),
+                            juce::Justification::centredLeft);
+            }
+
+            if (stereoReadout)
+            {
+                const float corr = levelAt (stereoCorrelation, fraction);
+                const float sideMid = levelAt (stereoSideMid, fraction);
+
+                g.setColour (theme::textDim);
+                g.drawText ("corr " + juce::String (corr, 2) + "   S/M "
+                                + juce::String (sideMid, 1) + " dB",
+                            textArea.removeFromTop (lineHeight),
                             juce::Justification::centredLeft);
             }
         }
