@@ -7,7 +7,7 @@
 namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
-    constexpr int snapshotVersion = 19;
+    constexpr int snapshotVersion = 20;
 
     // One serialized reference slot is a path, the valid flag, the curve, the
     // LUFS figure and three doubles. Keep this next to the reader so a change in
@@ -142,6 +142,9 @@ namespace
                 return false;
 
             if (version >= 19 && ! reader.skip (8)) // genre profile + fullscreen reference (1.5)
+                return false;
+
+            if (version >= 20 && ! reader.skip (4)) // suggested-EQ source
                 return false;
         }
 
@@ -995,6 +998,7 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.stereoField);
     stream.writeInt (viewSettingsValue.genreProfile);
     stream.writeInt (viewSettingsValue.fullscreenReference);
+    stream.writeInt (viewSettingsValue.matchSource);
 
     syncActiveReferenceSlot();
 
@@ -1142,6 +1146,9 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
             view.genreProfile = juce::jlimit (0, 63, stream.readInt());
             view.fullscreenReference = stream.readInt() != 0 ? 1 : 0;
         }
+
+        if (version >= 20)
+            view.matchSource = juce::jlimit (0, 1, stream.readInt());
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2
             && view.waterfallHistory != 4)

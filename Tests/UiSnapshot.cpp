@@ -608,6 +608,7 @@ int main (int argc, char** argv)
         if (writer != nullptr)
         {
             juce::AudioBuffer<float> music (2, 96000);
+            juce::Random bedNoise (0x4c55444e);
 
             for (int i = 0; i < music.getNumSamples(); ++i)
             {
@@ -616,8 +617,11 @@ int main (int argc, char** argv)
                 const float mid = 0.18f * (float) std::sin (2.0 * pi * 950.0 * t);
                 const float env = 0.15f + 0.85f * (0.5f + 0.5f * (float) std::sin (2.0 * pi * 1.3 * t));
                 const float high = 0.10f * env * (float) std::sin (2.0 * pi * 9000.0 * t);
-                music.setSample (0, i, low + mid + high);
-                music.setSample (1, i, low - 0.8f * mid + 0.7f * high);
+                // A little broadband bed keeps the displayed reference curve
+                // from collapsing onto the plot floor between the test tones.
+                const float bed = 0.030f * (bedNoise.nextFloat() * 2.0f - 1.0f) * env;
+                music.setSample (0, i, low + mid + high + bed);
+                music.setSample (1, i, low - 0.8f * mid + 0.7f * high - 0.7f * bed);
             }
 
             writer->writeFromAudioSampleBuffer (music, 0, music.getNumSamples());
@@ -1013,6 +1017,15 @@ int main (int argc, char** argv)
                 st.lufs = displayAnalysis.lufs;
                 strip->setState (std::move (st));
             }
+
+        // The FFT reference curve has to match the strip: use the same musical
+        // file instead of the 1 kHz sine the reference unit tests rely on.
+        // Otherwise the preview shows a flat -116 dB line and a single spike.
+        for (auto* child : editor->getChildren())
+            if (auto* spectrum = dynamic_cast<SpectrumView*> (child))
+                spectrum->setReference (displayAnalysis.levels.data(), true,
+                                        displayAnalysis.levelsLow.data(),
+                                        displayAnalysis.levelsHigh.data());
     }
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
@@ -1370,6 +1383,7 @@ int main (int argc, char** argv)
     testView.uiScalePercent = 125;
     testView.genreProfile = 5;
     testView.fullscreenReference = 0;
+    testView.matchSource = 1;
     testView.spanIndex = 2;
     testView.rangeLow = 50.0f;
     testView.rangeHigh = 5000.0f;
@@ -1399,7 +1413,8 @@ int main (int argc, char** argv)
         && std::abs (restoredSettings.tiltDbPerOctave - 4.5f) < 1.0e-4f;
 
     const bool genrePersisted = restoredView.genreProfile == 5
-                              && restoredView.fullscreenReference == 0;
+                              && restoredView.fullscreenReference == 0
+                              && restoredView.matchSource == 1;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1

@@ -225,6 +225,7 @@ public:
         int uiScalePercent = 0;
         int genreProfile = 0;
         int fullscreenReference = 1;
+        int matchSource = 0; // 0 = reference file, 1 = genre median
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

@@ -152,6 +152,15 @@ private:
     void applyTheme();
     void applyGainStaging();
     void updateMatchSuggestions();
+
+    bool hasMatchSource() const noexcept
+    {
+        if (matchSource == 1)
+            return genreProfileIndex >= 0 && genreProfileIndex < genreprofiles::count();
+
+        return hasReference;
+    }
+
     static juce::Array<juce::Component::SafePointer<LudensScopeEditor>>& openEditors();
     void checkForUpdates();
     void runAutomaticUpdateCheck();
@@ -224,6 +233,7 @@ private:
     int vuGapTicks = 0;
     bool wasAudioActive = false; // lets the idle timer skip static repaints
     bool showMatch = false;
+    int matchSource = 0; // 0 = reference file, 1 = genre median
     bool hasReferenceBand = false;
     juce::String referenceBandPath;
     std::array<float, SpectrumAnalyzer::numBins> referenceLow {};

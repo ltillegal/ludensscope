@@ -403,6 +403,10 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
         genreProfileIndex = ((index % count) + count) % count;
         spectrumView.setGenreProfile (genreProfileIndex);
         meterPanel.setGenreInfo (genreProfileIndex);
+
+        if (showMatch && matchSource == 1)
+            updateMatchSuggestions();
+
         saveViewSettings();
         repaint();
     };
@@ -1064,7 +1068,7 @@ void LudensScopeEditor::timerCallback()
         analyzer.update();
         spectrogramView.push (analyzer.levels().data(), SpectrumAnalyzer::numBins);
 
-        if (showMatch && hasReference && ++matchTick >= 15)
+        if (showMatch && hasMatchSource() && ++matchTick >= 15)
         {
             matchTick = 0;
             updateMatchSuggestions();
@@ -1429,7 +1433,10 @@ void LudensScopeEditor::showFftMenu()
 
     juce::PopupMenu referenceMenu;
     referenceMenu.addItem (730, full ? "Suggested EQ (REF)" : "Suggested EQ (REF) [PRO]",
-                           full && hasReference, showMatch);
+                           full && (hasReference || (showMatch && matchSource == 0)),
+                           showMatch && matchSource == 0);
+    referenceMenu.addItem (731, full ? "Suggested EQ (GENRE)" : "Suggested EQ (GENRE) [PRO]",
+                           full, showMatch && matchSource == 1);
     referenceMenu.addSeparator();
     referenceMenu.addSectionHeader (full ? "Curve presets" : "Curve presets (PRO)");
     referenceMenu.addItem (1000, "Save current curve...", full, false);
@@ -1517,6 +1524,7 @@ void LudensScopeEditor::applyFftMenu (int result)
             || (result >= 610 && result <= 612)
             || (result >= 720 && result <= 722)
             || result == 730
+            || result == 731
             || (result >= 800 && result <= 803)
             || (result >= 900 && result <= 902)
             || result == 1000 || result == 1001
@@ -1563,9 +1571,20 @@ void LudensScopeEditor::applyFftMenu (int result)
         return;
     }
 
-    if (result == 730)
+    if (result == 730 || result == 731)
     {
-        showMatch = ! showMatch;
+        const int source = result == 731 ? 1 : 0;
+
+        if (showMatch && matchSource == source)
+        {
+            showMatch = false;
+        }
+        else
+        {
+            showMatch = true;
+            matchSource = source;
+        }
+
         spectrumView.setShowMatch (showMatch);
 
         if (showMatch)
@@ -2041,6 +2060,7 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     applyGainStaging();
 
     showMatch = full && settings.showMatch != 0;
+    matchSource = juce::jlimit (0, 1, settings.matchSource);
     spectrumView.setShowMatch (showMatch);
 
     uiScalePercent = settings.uiScalePercent;
@@ -2050,6 +2070,10 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     fullscreenReference = settings.fullscreenReference != 0;
     spectrumView.setGenreProfile (genreProfileIndex);
     meterPanel.setGenreInfo (genreProfileIndex);
+
+    if (showMatch)
+        updateMatchSuggestions();
+
     forceUiScale = false;
     resized();
 
@@ -2136,6 +2160,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.uiScalePercent = uiScalePercent;
     settings.genreProfile = genreProfileIndex;
     settings.fullscreenReference = fullscreenReference ? 1 : 0;
+    settings.matchSource = full ? matchSource : preserved.matchSource;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 
@@ -2644,7 +2669,12 @@ void LudensScopeEditor::updateMatchSuggestions()
 {
     matchLines.clear();
 
-    if (! hasReference)
+    const bool genreMode = matchSource == 1
+                           && genreProfileIndex >= 0
+                           && genreProfileIndex < genreprofiles::count();
+    const auto* genre = genreMode ? genreprofiles::all[genreProfileIndex] : nullptr;
+
+    if (genre == nullptr && ! hasReference)
     {
         spectrumView.setMatchSuggestions (matchLines, showMatch);
         return;
@@ -2657,11 +2687,44 @@ void LudensScopeEditor::updateMatchSuggestions()
     struct Suggestion { float diff; double centre; };
     std::vector<Suggestion> found;
 
+    // The genre profile is normalised: only its shape is meaningful, so anchor
+    // it to the mix over the same 100 Hz - 10 kHz band the corridor uses. The
+    // REF file is already absolute and needs no anchor.
+    float genreAnchor = 0.0f;
+
+    if (genre != nullptr)
+    {
+        double sum = 0.0;
+        int count = 0;
+
+        for (int i = 0; i < SpectrumAnalyzer::numBins; ++i)
+        {
+            const double hz = 20.0 * std::pow (1000.0,
+                                               (double) i / (double) (SpectrumAnalyzer::numBins - 1));
+
+            if (hz >= 100.0 && hz <= 10000.0)
+            {
+                sum += (double) mix[(size_t) i];
+                ++count;
+            }
+        }
+
+        genreAnchor = count > 0 ? (float) (sum / (double) count) : 0.0f;
+
+        // No usable signal yet: comparing silence with a curve produces four
+        // absurd CUT hints.
+        if (genreAnchor < -90.0f)
+        {
+            spectrumView.setMatchSuggestions (matchLines, showMatch);
+            return;
+        }
+    }
+
     for (const double centre : centres)
     {
         const double low = centre / 1.41421356237;
         const double high = centre * 1.41421356237;
-        double mixSum = 0.0, refSum = 0.0;
+        double mixSum = 0.0, targetSum = 0.0;
         int count = 0;
 
         for (int i = 0; i < SpectrumAnalyzer::numBins; ++i)
@@ -2672,14 +2735,16 @@ void LudensScopeEditor::updateMatchSuggestions()
             if (hz >= low && hz <= high)
             {
                 mixSum += (double) mix[(size_t) i];
-                refSum += (double) referenceDb[(size_t) i];
+                targetSum += genre != nullptr
+                                 ? (double) genre->median[(size_t) i] + (double) genreAnchor
+                                 : (double) referenceDb[(size_t) i];
                 ++count;
             }
         }
 
         if (count > 0)
         {
-            const float diff = (float) ((mixSum - refSum) / (double) count);
+            const float diff = (float) ((mixSum - targetSum) / (double) count);
 
             if (std::abs (diff) >= 0.8f)
                 found.push_back ({ diff, centre });
@@ -2702,7 +2767,11 @@ void LudensScopeEditor::updateMatchSuggestions()
                         + juce::String (std::abs (suggestion.diff), 1) + " dB @ " + hz);
     }
 
-    spectrumView.setMatchSuggestions (matchLines, showMatch);
+    const juce::String title = genre != nullptr
+        ? "GENRE MATCH  (mix vs " + juce::String (genre->name) + ")"
+        : juce::String ("REF MATCH  (mix vs reference)");
+
+    spectrumView.setMatchSuggestions (matchLines, showMatch, title);
 }
 
 void LudensScopeEditor::applyGainStaging()
@@ -2824,6 +2893,10 @@ void LudensScopeEditor::applyReferenceSettings()
         referencePath.clear();
         spectrumView.setReference (nullptr, false);
         spectrumView.setReferencePlaceholder ("REF EMPTY - USE REF FILE");
+
+        if (showMatch)
+            updateMatchSuggestions();
+
         return;
     }
 
@@ -2837,6 +2910,9 @@ void LudensScopeEditor::applyReferenceSettings()
         hasReferenceBand = false;
 
     refreshReferenceCurve();
+
+    if (showMatch)
+        updateMatchSuggestions();
 
     if (processor.hasReferenceAudio() && processor.getReferencePath() == reference.path)
     {

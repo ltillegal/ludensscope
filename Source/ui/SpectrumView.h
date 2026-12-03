@@ -51,10 +51,15 @@ public:
         repaint();
     }
 
-    void setMatchSuggestions (const juce::StringArray& lines, bool show)
+    void setMatchSuggestions (const juce::StringArray& lines, bool show,
+                              const juce::String& title = {})
     {
         matchLines = lines;
         showMatch = show;
+
+        if (title.isNotEmpty())
+            matchTitle = title;
+
         repaint();
     }
 
@@ -686,7 +691,7 @@ public:
 
             g.setFont (theme::detailFont (8.0f, uiScale));
             g.setColour (theme::accent2);
-            g.drawText ("REF MATCH  (mix vs reference)", box.reduced (7.0f, 0.0f).removeFromTop (13.0f),
+            g.drawText (matchTitle, box.reduced (7.0f, 0.0f).removeFromTop (13.0f),
                         juce::Justification::centredLeft);
 
             g.setFont (theme::detailFont (8.0f, uiScale));
@@ -1719,6 +1724,7 @@ private:
     std::array<float, numBins> referenceHigh {};
     bool showMatch = false;
     juce::StringArray matchLines;
+    juce::String matchTitle { "REF MATCH  (mix vs reference)" };
     float uiScale = 1.0f;
     bool showPeakMarkers = true;
     bool showDifference = false;
