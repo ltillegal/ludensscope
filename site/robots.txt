@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+# Cloudflare rewrites mailto links to /cdn-cgi/l/email-protection, which is not a
+# real page; keep crawlers out of it so the Search Console 404 report stays clean.
+Disallow: /cdn-cgi/
 
 Sitemap: https://ludensscope.com/sitemap.xml
