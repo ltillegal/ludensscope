@@ -679,33 +679,6 @@ public:
             g.strokePath (sidePath, juce::PathStrokeType (1.1f));
         }
 
-        if (showMatch && ! matchLines.isEmpty())
-        {
-            const int count = juce::jmin (4, matchLines.size());
-            const juce::Rectangle<float> box (plot.getX() + 8.0f, plot.getY() + 26.0f,
-                                              230.0f, 14.0f + (float) count * 11.0f);
-            g.setColour (theme::bg.withAlpha (0.62f));
-            g.fillRoundedRectangle (box, 5.0f);
-            g.setColour (theme::panelLine);
-            g.drawRoundedRectangle (box.reduced (0.5f), 5.0f, 1.0f);
-
-            g.setFont (theme::detailFont (8.0f, uiScale));
-            g.setColour (theme::accent2);
-            g.drawText (matchTitle, box.reduced (7.0f, 0.0f).removeFromTop (13.0f),
-                        juce::Justification::centredLeft);
-
-            g.setFont (theme::detailFont (8.0f, uiScale));
-
-            for (int i = 0; i < count; ++i)
-            {
-                g.setColour (theme::text);
-                g.drawText (matchLines[i],
-                            box.reduced (7.0f, 0.0f).withTrimmedTop (13.0f + (float) i * 11.0f)
-                               .removeFromTop (11.0f),
-                            juce::Justification::centredLeft);
-            }
-        }
-
         if (hasReference)
         {
             if (hasReferenceBand)
@@ -1012,6 +985,41 @@ public:
         }
 
         drawSpectrumLegend (g, plot);
+
+        // Suggested EQ: drawn after the curves and peak badges so its rows stay
+        // readable, and low enough not to cover the LOW/MID/HIGH pills.
+        if (showMatch && ! matchLines.isEmpty())
+        {
+            const int count = juce::jmin (4, matchLines.size());
+            const float rowHeight = 11.0f * uiScale;
+            const float headerHeight = 13.0f * uiScale;
+            const juce::Rectangle<float> box (plot.getX() + 8.0f * uiScale,
+                                              plot.getY() + 30.0f * uiScale,
+                                              230.0f * uiScale,
+                                              headerHeight + (float) count * rowHeight + 1.0f);
+            g.setColour (theme::bg.withAlpha (0.92f));
+            g.fillRoundedRectangle (box, 5.0f * uiScale);
+            g.setColour (theme::panelLine);
+            g.drawRoundedRectangle (box.reduced (0.5f), 5.0f * uiScale, 1.0f);
+
+            g.setFont (theme::detailFont (8.0f, uiScale));
+            g.setColour (theme::accent2);
+            g.drawText (matchTitle,
+                        box.reduced (7.0f * uiScale, 0.0f).removeFromTop (headerHeight),
+                        juce::Justification::centredLeft);
+
+            g.setFont (theme::detailFont (8.0f, uiScale));
+
+            for (int i = 0; i < count; ++i)
+            {
+                g.setColour (theme::text);
+                g.drawText (matchLines[i],
+                            box.reduced (7.0f * uiScale, 0.0f)
+                               .withTrimmedTop (headerHeight + (float) i * rowHeight)
+                               .removeFromTop (rowHeight),
+                            juce::Justification::centredLeft);
+            }
+        }
 
         g.restoreState();
 
