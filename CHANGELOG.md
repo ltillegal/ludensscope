@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.20
+
+- The plugin now shows a startup update banner when a newer release exists:
+  up to four highlights from the release notes and a direct installer link
+  for macOS, Windows or Linux.
+- `Later` dismisses the banner for that version; the daily check keeps the
+  menu item and the FFT tooltip current.
+- `RESET` no longer unloads the reference: peaks, loudness, the selected
+  snapshot and the counters are cleared, while the REF file, its curve and
+  its slot stay.
+- The reset undo no longer copies the whole reference buffer.
+
+
 ## 1.3.11
 
 - The tooltip over the spectrum no longer grows on every mouse move. The stereo
