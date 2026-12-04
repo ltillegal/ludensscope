@@ -183,11 +183,35 @@ namespace
         old.lastCheckSeconds = juce::Time::currentTimeMillis() / 1000 - 25 * 3600;
         const bool oldOk = updateState::isStale (old);
 
-        const bool ok = newerOk && staleOk && freshOk && oldOk;
+        const juce::String notes =
+            "## 1.3.20\n\n"
+            "- **Startup update banner** with what's new\n"
+            "- Direct installer link for this OS\n"
+            "- RESET keeps the REF file\n"
+            "- Fourth tasty line\n"
+            "- This one is beyond the four-line limit\n";
 
-        std::printf ("update logic: compare %s, throttle %s: %s\n",
+        const auto highlights = parseUpdateHighlights (notes);
+        const bool highlightsOk = highlights.size() == 4
+                                  && highlights[0] == "Startup update banner with what's new"
+                                  && highlights[1].startsWith ("Direct installer link");
+
+        updateState::State cached;
+        cached.latestVersion = "99.0.0";
+        cached.notes = notes;
+        cached.downloadUrl = "https://example.com/x.pkg";
+        cached.releasePage = "https://example.com/release";
+        const auto cachedInfo = updateInfoFromState (cached);
+        const bool cachedOk = cachedInfo.available
+                              && cachedInfo.highlights.size() == 4
+                              && cachedInfo.downloadUrl.isNotEmpty();
+
+        const bool ok = newerOk && staleOk && freshOk && oldOk && highlightsOk && cachedOk;
+
+        std::printf ("update logic: compare %s, throttle %s, highlights %s: %s\n",
                      newerOk ? "ok" : "FAIL",
                      (staleOk && freshOk && oldOk) ? "ok" : "FAIL",
+                     (highlightsOk && cachedOk) ? "ok" : "FAIL",
                      ok ? "ok" : "FAIL");
         return ok;
     }

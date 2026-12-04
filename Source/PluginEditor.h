@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 #include "ui/CurvePresets.h"
 #include "ui/UpdateChecker.h"
+#include "ui/UpdateBanner.h"
 #include "capture/SystemAudioCapture.h"
 #include "dsp/SpectrumAnalyzer.h"
 #include "dsp/StereoFieldAnalyzer.h"
@@ -77,6 +78,15 @@ public:
    #ifdef LUDENSCOPE_TEST_HOOKS
     // Test/QA hook: the RESET button's handler, callable without a mouse.
     void resetForTesting() { resetDisplay(); }
+    void showUpdateBannerForTesting (const UpdateInfo& info) { showUpdateBanner (info, false); }
+    void hideUpdateBannerForTesting()
+    {
+        if (updateBanner != nullptr)
+        {
+            removeChildComponent (updateBanner.get());
+            updateBanner.reset();
+        }
+    }
    #endif
 
     // User-facing scale change: grows the window when the requested scale does
@@ -161,6 +171,9 @@ private:
     void checkForUpdates();
     void runAutomaticUpdateCheck();
     void refreshUpdateCue();
+    void showUpdateBanner (const UpdateInfo& info, bool respectDismissed = true);
+    void dismissUpdateBanner();
+    void layoutUpdateBanner();
     void handleUpdateResult (const UpdateInfo& info);
     void downloadUpdate (const UpdateInfo& info);
     void saveCurvePreset();
@@ -271,6 +284,7 @@ private:
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     bool updateCheckRunning = false;
     juce::String pendingUpdateVersion;
+    std::unique_ptr<UpdateBanner> updateBanner;
     void handleDownloadFinished (bool succeeded, const juce::String& message);
     void handleReferenceLoaded (const juce::File& file, int targetSlot, ReferenceAnalysis& analysis);
 
