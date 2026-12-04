@@ -26,7 +26,8 @@ standalone: спектр и waterfall, громкость по ITU-R BS.1770-4, 
 | Спектр, waterfall, LUFS/TP/LRA | да | да |
 | VU, осциллограф, векторскоп | да | да |
 | Guides и band solo | да | да |
-| FFT size/window, speed, span, mono | да | да |
+| FFT size/window, speed, span | да | да |
+| Жанровый коридор и профили | — | да |
 | PNG, проверка обновлений | да | да |
 | Референс A-D, транспорт, MATCH/MIRROR | — | да |
 | Снапшоты A-D | — | да |

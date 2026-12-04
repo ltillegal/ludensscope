@@ -34,7 +34,8 @@ One installer, two editions.
 | Spectrum, waterfall, LUFS/TP/LRA | yes | yes |
 | VU, oscilloscope, vectorscope | yes | yes |
 | Guides and band solo | yes | yes |
-| FFT size/window, speed, span, mono | yes | yes |
+| FFT size/window, speed, span | yes | yes |
+| Genre corridor and profiles | - | yes |
 | PNG export, update check | yes | yes |
 | Reference A-D, transport, MATCH/MIRROR | - | yes |
 | Snapshot slots A-D | - | yes |
