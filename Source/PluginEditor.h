@@ -74,6 +74,11 @@ public:
         resized();
     }
 
+   #ifdef LUDENSCOPE_TEST_HOOKS
+    // Test/QA hook: the RESET button's handler, callable without a mouse.
+    void resetForTesting() { resetDisplay(); }
+   #endif
+
     // User-facing scale change: grows the window when the requested scale does
     // not fit, so the layout never has to shrink individual panels.
     void applyUiScalePercent (int percent);
@@ -248,14 +253,6 @@ private:
     std::array<float, SpectrumAnalyzer::numBins> undoSnapshotLevels {};
     std::array<float, SpectrumAnalyzer::numBins> undoAverage {};
     std::array<float, SpectrumAnalyzer::numBins> undoPeaks {};
-    std::array<float, SpectrumAnalyzer::numBins> undoReferenceDb {};
-    std::shared_ptr<juce::AudioBuffer<float>> undoReferenceAudio;
-    float undoReferenceLufs = -100.0f;
-    double undoLoopStart = 0.0;
-    double undoLoopEnd = 0.0;
-    double undoPosition = 0.0;
-    bool undoReferenceValid = false;
-    juce::String undoReferencePath;
     int undoTruePeakOvers = 0;
     float undoTruePeakHold = -100.0f;
 

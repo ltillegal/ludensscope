@@ -316,7 +316,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     undoButton.setColour (juce::TextButton::textColourOnId, theme::accent2);
     undoButton.onClick = [this] { undoReset(); };
     undoButton.setEnabled (false);
-    undoButton.setTooltip ("Restore the meters, snapshot, reference and counters from before the last RESET");
+    undoButton.setTooltip ("Restore the meters, snapshot and counters from before the last RESET");
     addAndMakeVisible (undoButton);
 
     addAndMakeVisible (referenceStrip);
@@ -431,7 +431,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     monoButton.setTooltip ("Meters and scopes use the mono sum; the spectrum is always the mono sum");
     captureButton.setTooltip ("Store the averaged spectrum in the selected snapshot slot");
     freezeButton.setTooltip ("Freeze the spectrum, waterfall and meters");
-    resetButton.setTooltip ("Reset meters, the loaded reference and the selected snapshot");
+    resetButton.setTooltip ("Reset meters, peaks and the selected snapshot; the reference stays loaded");
 
     spectrumView.onRangeChange = [this] (float lowHz, float highHz)
     {
@@ -2942,17 +2942,6 @@ void LudensScopeEditor::undoReset()
         processor.setSelectedSnapshot (undoSnapshotSlot);
     }
 
-    if (undoReferenceValid && undoReferenceAudio != nullptr)
-    {
-        processor.restoreReferenceAudio (undoReferenceAudio, undoReferenceLufs,
-                                         undoLoopStart, undoLoopEnd, undoPosition);
-        processor.setReferenceCurveInfo (undoReferencePath, undoReferenceDb.data(), true);
-        referencePath = undoReferencePath;
-        hasReference = true;
-        referenceDb = undoReferenceDb;
-        spectrumView.setReference (referenceDb.data(), true);
-    }
-
     analyzer.restoreAverage (undoAverage.data());
     analyzer.restorePeaks (undoPeaks.data());
 
@@ -2981,21 +2970,6 @@ void LudensScopeEditor::resetDisplay()
     undoAverage = analyzer.averageLevels();
     undoPeaks = analyzer.peaks();
 
-    undoReferenceValid = processor.hasReferenceAudio();
-
-    if (undoReferenceValid)
-    {
-        undoReferenceAudio = processor.copyReferenceAudio();
-        undoReferenceLufs = processor.referenceLufs();
-        undoLoopStart = processor.referenceLoopStartSeconds();
-        undoLoopEnd = processor.referenceLoopEndSeconds();
-
-        const double rate = preparedSampleRate > 0.0 ? preparedSampleRate : 48000.0;
-        undoPosition = (double) processor.referencePositionSamples() / rate;
-        undoReferenceDb = referenceDb;
-        undoReferencePath = referencePath;
-    }
-
     undoTruePeakOvers = truePeakOvers;
     undoTruePeakHold = truePeakHoldDb;
 
@@ -3008,17 +2982,12 @@ void LudensScopeEditor::resetDisplay()
     truePeakLeft.reset();
     truePeakRight.reset();
 
-    hasReference = false;
-    referencePath.clear();
-    spectrumView.setReference (nullptr, false);
     spectrogramView.clear();
 
     if (processor.isSnapshotFilled (snapshotSlot))
         processor.clearSnapshot (snapshotSlot);
 
     syncSnapshots();
-
-    processor.clearReferenceAudio();
 
     clearGuideSolo();
 
