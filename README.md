@@ -245,10 +245,11 @@ separate L/R needle indicators in a rectangular window; needles rest left.
 The REF curve shows the power average plus a **p10-p90** band (the
 reference's variation over time); `OPTIONS → Reference → Suggested EQ (REF)` lists up to
 four broad `CUT/BOOST` hints from the difference of the average spectra
-(read-only, no processing). `Suggested EQ (GENRE)` computes the same hints
-against the selected genre's median, anchored to the mix over 100 Hz - 10 kHz,
-so no reference file is needed; it compares octave-band shapes, not the
-p10-p90 corridor itself.
+(read-only, no processing). `Suggested EQ (GENRE)` compares each octave band
+with the selected genre's p10-p90 corridor, anchored to the mix over
+100 Hz - 10 kHz, so no reference file is needed; a band inside the corridor
+gets no hint, and one outside gets a cut/boost to the nearest edge rather
+than all the way to the median.
 
 The 0 VU point and scale follow IEC 60268-17 / ANSI C16.5: 0 VU = +4 dBu =
 1.228 V RMS at 1 kHz, -20..+3 VU scale. The pointer deflection is proportional

@@ -1432,11 +1432,13 @@ void LudensScopeEditor::showFftMenu()
     menu.addSubMenu ("Display", displayMenu);
 
     juce::PopupMenu referenceMenu;
-    referenceMenu.addItem (730, full ? "Suggested EQ (REF)" : "Suggested EQ (REF) [PRO]",
-                           full && (hasReference || (showMatch && matchSource == 0)),
-                           showMatch && matchSource == 0);
-    referenceMenu.addItem (731, full ? "Suggested EQ (GENRE)" : "Suggested EQ (GENRE) [PRO]",
-                           full, showMatch && matchSource == 1);
+    juce::PopupMenu suggestedEqMenu;
+    suggestedEqMenu.addItem (730, "REF file",
+                             full && (hasReference || (showMatch && matchSource == 0)),
+                             showMatch && matchSource == 0);
+    suggestedEqMenu.addItem (731, "Genre corridor", full,
+                             showMatch && matchSource == 1);
+    referenceMenu.addSubMenu (full ? "Suggested EQ" : "Suggested EQ [PRO]", suggestedEqMenu);
     referenceMenu.addSeparator();
     referenceMenu.addSectionHeader (full ? "Curve presets" : "Curve presets (PRO)");
     referenceMenu.addItem (1000, "Save current curve...", full, false);
@@ -2724,7 +2726,7 @@ void LudensScopeEditor::updateMatchSuggestions()
     {
         const double low = centre / 1.41421356237;
         const double high = centre * 1.41421356237;
-        double mixSum = 0.0, targetSum = 0.0;
+        double mixSum = 0.0, targetSum = 0.0, lowSum = 0.0, highSum = 0.0;
         int count = 0;
 
         for (int i = 0; i < SpectrumAnalyzer::numBins; ++i)
@@ -2735,20 +2737,51 @@ void LudensScopeEditor::updateMatchSuggestions()
             if (hz >= low && hz <= high)
             {
                 mixSum += (double) mix[(size_t) i];
-                targetSum += genre != nullptr
-                                 ? (double) genre->median[(size_t) i] + (double) genreAnchor
-                                 : (double) referenceDb[(size_t) i];
+
+                if (genre != nullptr)
+                {
+                    lowSum += (double) genre->low[(size_t) i] + (double) genreAnchor;
+                    highSum += (double) genre->high[(size_t) i] + (double) genreAnchor;
+                }
+                else
+                {
+                    targetSum += (double) referenceDb[(size_t) i];
+                }
+
                 ++count;
             }
         }
 
-        if (count > 0)
-        {
-            const float diff = (float) ((mixSum - targetSum) / (double) count);
+        if (count == 0)
+            continue;
 
-            if (std::abs (diff) >= 0.8f)
-                found.push_back ({ diff, centre });
+        const float mixAverage = (float) (mixSum / (double) count);
+        float diff = 0.0f;
+
+        if (genre != nullptr)
+        {
+            // Fitting means getting inside the p10-p90 corridor, not onto the
+            // median: only a band outside the corridor gets a hint, and the
+            // hint moves it to the nearest edge, not the whole way to median.
+            const float lowAverage = (float) (lowSum / (double) count);
+            const float highAverage = (float) (highSum / (double) count);
+
+            if (mixAverage > highAverage + 0.8f)
+                diff = mixAverage - highAverage;
+            else if (mixAverage < lowAverage - 0.8f)
+                diff = mixAverage - lowAverage;
+            else
+                continue;
         }
+        else
+        {
+            diff = mixAverage - (float) (targetSum / (double) count);
+
+            if (std::abs (diff) < 0.8f)
+                continue;
+        }
+
+        found.push_back ({ diff, centre });
     }
 
     std::sort (found.begin(), found.end(),
@@ -2766,6 +2799,9 @@ void LudensScopeEditor::updateMatchSuggestions()
         matchLines.add ((suggestion.diff > 0.0f ? "CUT " : "BOOST ")
                         + juce::String (std::abs (suggestion.diff), 1) + " dB @ " + hz);
     }
+
+    if (genre != nullptr && found.empty())
+        matchLines.add ("inside p10-p90 corridor");
 
     const juce::String title = genre != nullptr
         ? "GENRE MATCH  (mix vs " + juce::String (genre->name) + ")"
