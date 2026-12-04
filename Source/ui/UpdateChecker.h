@@ -22,6 +22,7 @@ struct UpdateInfo
     juce::String downloadUrl;
     juce::String checksumUrl;
     juce::String releasePage;
+    juce::StringArray highlights;
     juce::String error;
 };
 
@@ -79,12 +80,40 @@ namespace updateState
     {
         juce::int64 lastCheckSeconds = 0;   // since epoch, 0 = never
         juce::String latestVersion;         // newest release seen, may be empty
+        juce::String notes;
+        juce::String assetName;
+        juce::String downloadUrl;
+        juce::String checksumUrl;
+        juce::String releasePage;
+        juce::String dismissedVersion;      // banner closed for this release
     };
 
     inline State load()
     {
         State state;
         const auto text = stateFile().loadFileAsString().trim();
+
+        if (text.startsWithChar ('{'))
+        {
+            const auto parsed = juce::JSON::parse (text);
+
+            if (auto* object = parsed.getDynamicObject())
+            {
+                state.lastCheckSeconds = object->getProperty ("lastCheckSeconds")
+                                             .toString().getLargeIntValue();
+                state.latestVersion = object->getProperty ("latestVersion").toString();
+                state.notes = object->getProperty ("notes").toString();
+                state.assetName = object->getProperty ("assetName").toString();
+                state.downloadUrl = object->getProperty ("downloadUrl").toString();
+                state.checksumUrl = object->getProperty ("checksumUrl").toString();
+                state.releasePage = object->getProperty ("releasePage").toString();
+                state.dismissedVersion = object->getProperty ("dismissedVersion").toString();
+            }
+
+            return state;
+        }
+
+        // Older builds wrote two plain lines; keep reading them.
         juce::StringArray lines;
         lines.addTokens (text, "\n", "");
 
@@ -99,10 +128,19 @@ namespace updateState
 
     inline void save (const State& state)
     {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("lastCheckSeconds", juce::var ((juce::int64) state.lastCheckSeconds));
+        object->setProperty ("latestVersion", state.latestVersion);
+        object->setProperty ("notes", state.notes);
+        object->setProperty ("assetName", state.assetName);
+        object->setProperty ("downloadUrl", state.downloadUrl);
+        object->setProperty ("checksumUrl", state.checksumUrl);
+        object->setProperty ("releasePage", state.releasePage);
+        object->setProperty ("dismissedVersion", state.dismissedVersion);
+
         const auto file = stateFile();
         file.getParentDirectory().createDirectory();
-        file.replaceWithText (juce::String (state.lastCheckSeconds) + "\n"
-                              + state.latestVersion + "\n");
+        file.replaceWithText (juce::JSON::toString (juce::var (object), true));
     }
 
     inline bool isStale (const State& state, int hours = 24)
@@ -141,15 +179,115 @@ inline bool isNewerVersion (const juce::String& candidate, const juce::String& c
     return false;
 }
 
+inline juce::String currentPluginVersion()
+{
+   #if defined (JucePlugin_VersionString)
+    return juce::String (JucePlugin_VersionString);
+   #else
+    return juce::String (LUDENSCOPE_VERSION_STRING);
+   #endif
+}
+
+// Turns the release Markdown into at most four short "what's new" lines.
+// Release notes should put the tastiest bullets first; the banner shows that
+// order. Headings, code fences, tables and images are skipped.
+inline juce::StringArray parseUpdateHighlights (const juce::String& body, int maxLines = 4)
+{
+    const auto clean = [] (juce::String line)
+    {
+        // [text](url) -> text
+        for (;;)
+        {
+            const int open = line.indexOfChar ('[');
+            if (open < 0)
+                break;
+
+            const int close = line.indexOfChar (open + 1, ']');
+            if (close < 0)
+                break;
+
+            const int paren = line.indexOfChar (close + 1, '(');
+            if (paren < 0)
+                break;
+
+            const int end = line.indexOfChar (paren + 1, ')');
+            if (end < 0)
+                break;
+
+            line = line.substring (0, open) + line.substring (open + 1, close)
+                 + line.substring (end + 1);
+        }
+
+        return line.replace ("**", "").replace ("__", "").replace ("`", "").trim();
+    };
+
+    const juce::StringArray lines = juce::StringArray::fromLines (body);
+    juce::StringArray highlights;
+
+    for (const auto& raw : lines)
+    {
+        auto line = raw.trim();
+
+        if (line.isEmpty() || line.startsWith ("```") || line.startsWith ("~~~")
+            || line.startsWith ("#") || line.startsWith ("|")
+            || line.startsWith ("![") || line.startsWith ("<!--"))
+        {
+            continue;
+        }
+
+        if (! (line.startsWith ("-") || line.startsWith ("*") || line.startsWith ("+")))
+            continue;
+
+        line = clean (line.substring (1).trim());
+
+        if (line.isEmpty())
+            continue;
+
+        if (line.length() > 140)
+            line = line.substring (0, 137) + "...";
+
+        highlights.add (line);
+
+        if (highlights.size() >= maxLines)
+            break;
+    }
+
+    if (highlights.isEmpty())
+    {
+        for (const auto& raw : lines)
+        {
+            auto line = raw.trim();
+
+            if (line.isEmpty() || line.startsWith ("```") || line.startsWith ("~~~")
+                || line.startsWith ("#") || line.startsWith ("|")
+                || line.startsWith ("![") || line.startsWith ("<!--"))
+            {
+                continue;
+            }
+
+            line = clean (line);
+
+            if (line.isEmpty())
+                continue;
+
+            if (line.length() > 140)
+                line = line.substring (0, 137) + "...";
+
+            highlights.add (line);
+
+            if (highlights.size() >= maxLines)
+                break;
+        }
+    }
+
+    return highlights;
+}
+
 inline UpdateInfo performUpdateCheck()
 {
     UpdateInfo info;
     info.checked = true;
-   #if defined (JucePlugin_VersionString)
-    info.currentVersion = juce::String (JucePlugin_VersionString);
-   #else
-    info.currentVersion = juce::String (LUDENSCOPE_VERSION_STRING);
-   #endif
+    info.currentVersion = currentPluginVersion();
 
     const auto jsonText = readUrlTextWithTimeout (
         juce::URL ("https://api.github.com/repos/ltillegal/ludensscope/releases/latest"), 5000);
@@ -171,6 +309,7 @@ inline UpdateInfo performUpdateCheck()
     info.latestVersion = json["tag_name"].toString().trimCharactersAtStart ("vV");
     info.notes = json["body"].toString();
     info.releasePage = json["html_url"].toString();
+    info.highlights = parseUpdateHighlights (info.notes);
 
    #if JUCE_MAC
     const juce::String platform = "macos";
@@ -206,6 +345,22 @@ inline UpdateInfo performUpdateCheck()
     if (info.available && (info.downloadUrl.isEmpty() || info.assetName.isEmpty()))
         info.error = "No update installer for this platform in the latest release.";
 
+    return info;
+}
+
+inline UpdateInfo updateInfoFromState (const updateState::State& state)
+{
+    UpdateInfo info;
+    info.checked = true;
+    info.currentVersion = currentPluginVersion();
+    info.latestVersion = state.latestVersion;
+    info.notes = state.notes;
+    info.assetName = state.assetName;
+    info.downloadUrl = state.downloadUrl;
+    info.checksumUrl = state.checksumUrl;
+    info.releasePage = state.releasePage;
+    info.highlights = parseUpdateHighlights (state.notes);
+    info.available = isNewerVersion (state.latestVersion, info.currentVersion);
     return info;
 }
 

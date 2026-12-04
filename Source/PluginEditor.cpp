@@ -458,7 +458,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     addAndMakeVisible (fullButton);
 
    #if ! defined (LUDENSCOPE_TEST_HOOKS)
-    juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<LudensScopeEditor> (this)]
+    juce::Timer::callAfterDelay (2000, [safe = juce::Component::SafePointer<LudensScopeEditor> (this)]
     {
         if (safe != nullptr)
             safe->runAutomaticUpdateCheck();
@@ -787,6 +787,7 @@ void LudensScopeEditor::resized()
         unlockButton.setBounds ({});
         waterfallDivider = {};
         leftColumnBounds = expandedArea;
+        layoutUpdateBanner();
         return;
     }
 
@@ -879,6 +880,8 @@ void LudensScopeEditor::resized()
 
     vuMeterView.setBounds (vuBounds);
     oscilloscopeView.setBounds (bottom);
+
+    layoutUpdateBanner();
 }
 
 void LudensScopeEditor::timerCallback()
@@ -2311,11 +2314,15 @@ void LudensScopeEditor::runAutomaticUpdateCheck()
 {
     auto state = updateState::load();
 
-    // A release found during an earlier session is shown immediately.
-    if (isNewerVersion (state.latestVersion, LUDENSCOPE_VERSION_STRING))
+    // A release found earlier is shown immediately, with the cached notes and
+    // installer link; the stale check below refreshes it in the background.
+    if (isNewerVersion (state.latestVersion, currentPluginVersion()))
     {
         pendingUpdateVersion = state.latestVersion;
         refreshUpdateCue();
+
+        if (state.downloadUrl.isNotEmpty())
+            showUpdateBanner (updateInfoFromState (state));
     }
 
     if (! updateState::isStale (state) || updateCheckRunning)
@@ -2335,7 +2342,26 @@ void LudensScopeEditor::runAutomaticUpdateCheck()
             fresh.lastCheckSeconds = juce::Time::currentTimeMillis() / 1000;
 
             if (info.error.isEmpty())
-                fresh.latestVersion = info.available ? info.latestVersion : juce::String();
+            {
+                if (info.available)
+                {
+                    fresh.latestVersion = info.latestVersion;
+                    fresh.notes = info.notes;
+                    fresh.assetName = info.assetName;
+                    fresh.downloadUrl = info.downloadUrl;
+                    fresh.checksumUrl = info.checksumUrl;
+                    fresh.releasePage = info.releasePage;
+                }
+                else
+                {
+                    fresh.latestVersion.clear();
+                    fresh.notes.clear();
+                    fresh.assetName.clear();
+                    fresh.downloadUrl.clear();
+                    fresh.checksumUrl.clear();
+                    fresh.releasePage.clear();
+                }
+            }
 
             updateState::save (fresh);
 
@@ -2344,11 +2370,11 @@ void LudensScopeEditor::runAutomaticUpdateCheck()
 
             safe->updateCheckRunning = false;
 
-            // Automatic checks stay quiet: no dialogs, ever.
             if (info.error.isEmpty() && info.available)
             {
                 safe->pendingUpdateVersion = info.latestVersion;
                 safe->refreshUpdateCue();
+                safe->showUpdateBanner (info);
             }
         });
     });
@@ -2366,6 +2392,90 @@ void LudensScopeEditor::refreshUpdateCue()
     fftButton.setTooltip (pendingUpdateVersion.isEmpty()
                               ? base
                               : base + " - LudensScope " + pendingUpdateVersion + " is available");
+}
+
+void LudensScopeEditor::showUpdateBanner (const UpdateInfo& info, bool respectDismissed)
+{
+    if (info.latestVersion.isEmpty() || info.downloadUrl.isEmpty())
+        return;
+
+    auto state = updateState::load();
+
+    if (respectDismissed && state.dismissedVersion == info.latestVersion)
+        return;
+
+    if (updateBanner == nullptr)
+    {
+        updateBanner = std::make_unique<UpdateBanner>();
+
+        updateBanner->onDownload = [this]
+        {
+            if (updateBanner == nullptr)
+                return;
+
+            const auto url = updateBanner->getInfo().downloadUrl;
+
+            if (url.isNotEmpty())
+                juce::URL (url).launchInDefaultBrowser();
+
+            dismissUpdateBanner();
+        };
+
+        updateBanner->onNotes = [this]
+        {
+            if (updateBanner == nullptr)
+                return;
+
+            const auto url = updateBanner->getInfo().releasePage;
+
+            if (url.isNotEmpty())
+                juce::URL (url).launchInDefaultBrowser();
+
+            dismissUpdateBanner();
+        };
+
+        updateBanner->onClose = [this] { dismissUpdateBanner(); };
+
+        addAndMakeVisible (*updateBanner);
+    }
+
+    updateBanner->setInfo (info, uiScale);
+    updateBanner->toFront (true);
+    layoutUpdateBanner();
+}
+
+void LudensScopeEditor::dismissUpdateBanner()
+{
+    if (updateBanner == nullptr)
+        return;
+
+    auto state = updateState::load();
+    state.dismissedVersion = updateBanner->getInfo().latestVersion;
+    updateState::save (state);
+
+    // Called from a button inside the banner: detach now, delete after the
+    // click handler has returned.
+    auto* banner = updateBanner.release();
+    removeChildComponent (banner);
+    juce::MessageManager::callAsync ([banner] { delete banner; });
+}
+
+void LudensScopeEditor::layoutUpdateBanner()
+{
+    if (updateBanner == nullptr)
+        return;
+
+    updateBanner->setInfo (updateBanner->getInfo(), uiScale);
+
+    const int margin = juce::roundToInt (14.0f * uiScale);
+    const int width = juce::jmax (320, juce::jmin (getWidth() - 2 * margin,
+                                                   juce::roundToInt (760.0f * uiScale)));
+    const int height = updateBanner->getPreferredHeight();
+
+    // Below the logo/PRO/THEME row, so the banner does not cover the top
+    // buttons; it is still the first thing under the header.
+    const int top = juce::roundToInt (54.0f * uiScale);
+    updateBanner->setBounds ((getWidth() - width) / 2, top, width, height);
 }
 
 void LudensScopeEditor::checkForUpdates()

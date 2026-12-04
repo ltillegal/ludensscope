@@ -298,9 +298,14 @@ JACK monitor source does the same job as a regular device.
 
 ## Updates
 
-The plugin checks GitHub once a day on its own, silently: only the menu item
-(`FFT` → `Update to x.y.z...`) and the button tooltip change when a newer
-release exists. Nothing pops up, and the check can be ignored entirely.
+The plugin checks GitHub once a day at startup. If a newer release exists, a
+small non-modal banner appears in the plugin: the version, up to four short
+bullets from the release notes (the tastiest ones should be first) and a
+direct installer link for the current OS (`macOS` .pkg, `Windows` .exe,
+`Linux` .deb). `Download` opens that asset URL, `Release notes` opens the tag,
+`Later` dismisses the banner for that version. The menu item
+(`FFT` → `Update to x.y.z...`) and the button tooltip also show the update.
+The check can still be ignored entirely; nothing replaces the loaded binary.
 
 `FFT` → `Check for updates...` asks explicitly and queries the latest GitHub release. If a newer
 version exists, the plugin downloads the installer for the current OS to

@@ -183,11 +183,36 @@ namespace
         old.lastCheckSeconds = juce::Time::currentTimeMillis() / 1000 - 25 * 3600;
         const bool oldOk = updateState::isStale (old);
 
-        const bool ok = newerOk && staleOk && freshOk && oldOk;
+        const juce::String notes =
+            "## 1.5.1\n\n"
+            "- **GENRES** button replaces MONO\n"
+            "- RESET now keeps the REF file\n"
+            "- [Direct download](https://example.com/x.pkg) for this OS\n"
+            "- Fourth tasty line\n"
+            "- This one is beyond the four-line limit\n";
 
-        std::printf ("update logic: compare %s, throttle %s: %s\n",
+        const auto highlights = parseUpdateHighlights (notes);
+        const bool highlightsOk = highlights.size() == 4
+                                  && highlights[0] == "GENRES button replaces MONO"
+                                  && highlights[1] == "RESET now keeps the REF file"
+                                  && highlights[2].startsWith ("Direct download for this OS");
+
+        updateState::State cached;
+        cached.latestVersion = "99.0.0";
+        cached.notes = notes;
+        cached.downloadUrl = "https://example.com/x.pkg";
+        cached.releasePage = "https://example.com/release";
+        const auto cachedInfo = updateInfoFromState (cached);
+        const bool cachedOk = cachedInfo.available
+                              && cachedInfo.highlights.size() == 4
+                              && cachedInfo.downloadUrl.isNotEmpty();
+
+        const bool ok = newerOk && staleOk && freshOk && oldOk && highlightsOk && cachedOk;
+
+        std::printf ("update logic: compare %s, throttle %s, highlights %s: %s\n",
                      newerOk ? "ok" : "FAIL",
                      (staleOk && freshOk && oldOk) ? "ok" : "FAIL",
+                     (highlightsOk && cachedOk) ? "ok" : "FAIL",
                      ok ? "ok" : "FAIL");
         return ok;
     }
@@ -1047,6 +1072,43 @@ int main (int argc, char** argv)
         png.writeImageToStream (image, *stream);
         std::printf ("wrote %s (%dx%d)\n", output.getFullPathName().toRawUTF8(),
                      image.getWidth(), image.getHeight());
+    }
+
+    // Update banner: test hook, no network. Rendered after the main preview so
+    // the normal screenshots stay free of the overlay.
+    if (scopeEditor != nullptr)
+    {
+        UpdateInfo promo;
+        promo.currentVersion = juce::String (LUDENSCOPE_VERSION_STRING);
+        promo.latestVersion = "1.5.1";
+        promo.notes = "## 1.5.1\n\n"
+                      "- **GENRES** button replaces MONO\n"
+                      "- RESET now keeps the REF file\n"
+                      "- Suggested EQ follows the genre corridor\n"
+                      "- Direct installer link for this OS\n";
+        promo.highlights = parseUpdateHighlights (promo.notes);
+        promo.assetName = "LudensScope-macos.pkg";
+        promo.downloadUrl = "https://github.com/ltillegal/ludensscope/releases/download/v1.5.1/LudensScope-macos.pkg";
+        promo.releasePage = "https://github.com/ltillegal/ludensscope/releases/tag/v1.5.1";
+        promo.available = true;
+
+        scopeEditor->showUpdateBannerForTesting (promo);
+        editor->resized();
+
+        const auto updateImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        auto updateFile = juce::File::getCurrentWorkingDirectory()
+                              .getChildFile ("docs/ui-preview-update.png");
+        updateFile.deleteFile();
+
+        if (auto stream = std::unique_ptr<juce::FileOutputStream> (updateFile.createOutputStream()))
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream (updateImage, *stream);
+            std::printf ("wrote %s (%dx%d)\n", updateFile.getFullPathName().toRawUTF8(),
+                         updateImage.getWidth(), updateImage.getHeight());
+        }
+
+        scopeEditor->hideUpdateBannerForTesting();
     }
 
     // QA: render the two enlarged UI scales to catch layout overflow.
