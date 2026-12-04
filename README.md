@@ -138,10 +138,12 @@ cmake --build --preset dev -j$(nproc)
    the window with the spectrum; in PRO the reference strip stays at the bottom,
    and `OPTIONS → Display → Reference in fullscreen` turns that off.
 
-   The genre chip in the header is a dropdown; the six metal profiles live
-   under `METAL`. The solid amber line and its band are the genre corridor
-   (median and p10-p90, 25 Hz - 20 kHz). With a reference loaded, a small
-   legend in the plot's top-right corner names LIVE / GENRE / REF.
+   The `GENRES` button in the right rail opens the genre menu (`Off` plus the
+   profiles; the six metal profiles live under `METAL`). Selecting a profile
+   draws the amber genre corridor (median and p10-p90, 25 Hz - 20 kHz); `Off`
+   hides it again. In Lite the button is disabled and reads `GENRES (Unlock)`.
+   With a reference loaded, a small legend in the plot's top-right corner names
+   LIVE / GENRE / REF.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -176,8 +178,7 @@ cmake --build --preset dev -j$(nproc)
    OSCILLOSCOPE — 3.2 s rolling window at whatever sample rate the project
    runs at, the newest audio at the right edge, and a zero-crossing nudge at the
    start so the waveform does not crawl. Mouse wheel over the scope changes the
-   time window, Shift+wheel the vertical gain, double-click resets. `MONO`
-   analyses the channel sum to check mono compatibility.
+   time window, Shift+wheel the vertical gain, double-click resets.
 6. FFT snapshots: click the `A`–`D` letter in the spectrum header to select a
    slot; `CAPTURE` stores the averaged spectrum in it. Filled slots are drawn as
    coloured dashed lines; the inspector shows the level and the delta to the
@@ -204,9 +205,9 @@ cmake --build --preset dev -j$(nproc)
    first; a longer file is truncated and a dialog says so.
 
    `FREEZE` stops the frame; `RESET` clears peaks, loudness, the selected
-   snapshot, the reference and the counters; `UNDO` restores the state from
-   before the last reset (integrated loudness, LRA, snapshot, reference and
-   counters). `OPTIONS → Export` also exports snapshots to CSV (bin, frequency,
+   snapshot and the counters, but the loaded reference and its slot stay;
+   `UNDO` restores the state from before the last reset (integrated loudness,
+   LRA, snapshot and counters). `OPTIONS → Export` also exports snapshots to CSV (bin, frequency,
    levels A–D).
 
    The project state stores the snapshots, all FFT settings, the view (guide

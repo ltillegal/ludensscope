@@ -74,6 +74,11 @@ public:
         resized();
     }
 
+   #ifdef LUDENSCOPE_TEST_HOOKS
+    // Test/QA hook: the RESET button's handler, callable without a mouse.
+    void resetForTesting() { resetDisplay(); }
+   #endif
+
     // User-facing scale change: grows the window when the requested scale does
     // not fit, so the layout never has to shrink individual panels.
     void applyUiScalePercent (int percent);
@@ -152,6 +157,7 @@ private:
     void applyTheme();
     void applyGainStaging();
     void updateMatchSuggestions();
+    void updateGenresButton();
 
     bool hasMatchSource() const noexcept
     {
@@ -213,7 +219,7 @@ private:
     juce::Rectangle<int> railBounds;
     float uiScale = 1.0f;
     juce::TextButton captureButton { "CAPTURE" };
-    juce::TextButton monoButton { "MONO" };
+    juce::TextButton genresButton { "GENRES" };
     juce::TextButton spanButton { "SPAN 10" };
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
@@ -250,7 +256,7 @@ private:
     int waterfallHistory = 2;
     int soloZone = -1;
     bool fftExpanded = false;
-    int genreProfileIndex = 0;
+    int genreProfileIndex = -1;
     bool applyingSettings = false;
 
     // State captured before the last RESET.
@@ -259,14 +265,6 @@ private:
     std::array<float, SpectrumAnalyzer::numBins> undoSnapshotLevels {};
     std::array<float, SpectrumAnalyzer::numBins> undoAverage {};
     std::array<float, SpectrumAnalyzer::numBins> undoPeaks {};
-    std::array<float, SpectrumAnalyzer::numBins> undoReferenceDb {};
-    std::shared_ptr<juce::AudioBuffer<float>> undoReferenceAudio;
-    float undoReferenceLufs = -100.0f;
-    double undoLoopStart = 0.0;
-    double undoLoopEnd = 0.0;
-    double undoPosition = 0.0;
-    bool undoReferenceValid = false;
-    juce::String undoReferencePath;
     int undoTruePeakOvers = 0;
     float undoTruePeakHold = -100.0f;
 
@@ -295,7 +293,6 @@ private:
     bool levelMatch = true;
     bool mirror = false;
 
-    bool monoActive = false;
 
     float rangeLow = 20.0f;
     float rangeHigh = 20000.0f;

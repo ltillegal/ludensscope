@@ -138,9 +138,12 @@ public:
     {
         g.setFont (theme::labelFont (juce::jlimit (9.0f, 14.0f * uiScale, button.getHeight() * 0.40f)));
 
-        g.setColour (button.getToggleState() ? theme::panelTop : theme::text);
+        g.setColour (! button.isEnabled() ? theme::textDim
+                                          : (button.getToggleState() ? theme::panelTop : theme::text));
+        // Two lines let the Lite label "GENRES (Unlock)" fit the narrow rail
+        // instead of being ellipsised to "GENRES (Unl...".
         g.drawFittedText (button.getButtonText(), button.getLocalBounds(),
-                          juce::Justification::centred, 1, 0.9f);
+                          juce::Justification::centred, 2, 0.9f);
     }
 
 private:
@@ -316,7 +319,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     undoButton.setColour (juce::TextButton::textColourOnId, theme::accent2);
     undoButton.onClick = [this] { undoReset(); };
     undoButton.setEnabled (false);
-    undoButton.setTooltip ("Restore the meters, snapshot, reference and counters from before the last RESET");
+    undoButton.setTooltip ("Restore the meters, snapshot and counters from before the last RESET");
     addAndMakeVisible (undoButton);
 
     addAndMakeVisible (referenceStrip);
@@ -375,13 +378,21 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     captureButton.onClick = [this] { if (! isFull()) { showUnlockDialog(); return; } captureReference(); };
     addAndMakeVisible (captureButton);
 
-    monoButton.setClickingTogglesState (true);
-    monoButton.setColour (juce::TextButton::buttonColourId, theme::panel);
-    monoButton.setColour (juce::TextButton::buttonOnColourId, theme::accent);
-    monoButton.setColour (juce::TextButton::textColourOffId, theme::text);
-    monoButton.setColour (juce::TextButton::textColourOnId, theme::bg);
-    monoButton.onClick = [this] { monoActive = monoButton.getToggleState(); };
-    addAndMakeVisible (monoButton);
+    genresButton.setColour (juce::TextButton::buttonColourId, theme::panel);
+    genresButton.setColour (juce::TextButton::buttonOnColourId, theme::accent);
+    genresButton.setColour (juce::TextButton::textColourOffId, theme::text);
+    genresButton.setColour (juce::TextButton::textColourOnId, theme::bg);
+    genresButton.onClick = [this]
+    {
+        if (! isFull())
+        {
+            showUnlockDialog();
+            return;
+        }
+
+        spectrumView.openGenreMenu (&genresButton);
+    };
+    addAndMakeVisible (genresButton);
 
     spanButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     spanButton.setColour (juce::TextButton::textColourOffId, theme::text);
@@ -400,13 +411,23 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     spectrumView.onGenreSelect = [this] (int index)
     {
         const int count = juce::jmax (1, genreprofiles::count());
-        genreProfileIndex = ((index % count) + count) % count;
+        genreProfileIndex = index < 0 ? -1 : ((index % count) + count) % count;
         spectrumView.setGenreProfile (genreProfileIndex);
         meterPanel.setGenreInfo (genreProfileIndex);
 
-        if (showMatch && matchSource == 1)
+        if (genreProfileIndex < 0 && matchSource == 1 && showMatch)
+        {
+            showMatch = false;
+            matchLines.clear();
+            spectrumView.setShowMatch (false);
+            spectrumView.setMatchSuggestions (matchLines, false);
+        }
+        else if (showMatch && matchSource == 1)
+        {
             updateMatchSuggestions();
+        }
 
+        updateGenresButton();
         saveViewSettings();
         repaint();
     };
@@ -445,10 +466,10 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
    #endif
     guidesButton.setTooltip ("Placement guides; Shift/Alt-click a zone to solo that band");
     spanButton.setTooltip ("Frequency span in octaves (wheel over the spectrum zooms)");
-    monoButton.setTooltip ("Meters and scopes use the mono sum; the spectrum is always the mono sum");
+    genresButton.setTooltip ("Genre corridor and profile selection (PRO)");
     captureButton.setTooltip ("Store the averaged spectrum in the selected snapshot slot");
     freezeButton.setTooltip ("Freeze the spectrum, waterfall and meters");
-    resetButton.setTooltip ("Reset meters, the loaded reference and the selected snapshot");
+    resetButton.setTooltip ("Reset meters, peaks and the selected snapshot; the reference stays loaded");
 
     spectrumView.onRangeChange = [this] (float lowHz, float highHz)
     {
@@ -694,7 +715,7 @@ void LudensScopeEditor::resized()
         const int available = juce::jmax (0, rail.getHeight() - reclaimedHeight);
 
         juce::Component* const buttons[] = {
-            &fftButton, &guidesButton, &spanButton, &fullButton, &monoButton,
+            &fftButton, &guidesButton, &spanButton, &fullButton, &genresButton,
             &captureButton, &freezeButton, &undoButton, &resetButton, &donateButton
         };
 
@@ -882,16 +903,6 @@ void LudensScopeEditor::timerCallback()
 
     const int numRead = processor.readSamples (readLeft.data(), readRight.data(), readChunk);
     const bool audioActive = numRead > 0;
-
-    // Mono check: sum the input for the analyzers without touching the DAW signal.
-    if (numRead > 0 && monoActive)
-    {
-        for (int i = 0; i < numRead; ++i)
-        {
-            const float mono = 0.5f * (readLeft[(size_t) i] + readRight[(size_t) i]);
-            readLeft[(size_t) i] = readRight[(size_t) i] = mono;
-        }
-    }
 
     float blockTruePeak = 0.0f;
     float blockSamplePeak = 0.0f;
@@ -2067,14 +2078,18 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
 
     uiScalePercent = settings.uiScalePercent;
 
-    genreProfileIndex = juce::jlimit (0, juce::jmax (0, genreprofiles::count() - 1),
-                                      settings.genreProfile);
+    genreProfileIndex = full
+        ? juce::jlimit (-1, juce::jmax (0, genreprofiles::count() - 1),
+                        settings.genreProfile)
+        : -1;
     fullscreenReference = settings.fullscreenReference != 0;
     spectrumView.setGenreProfile (genreProfileIndex);
     meterPanel.setGenreInfo (genreProfileIndex);
 
     if (showMatch)
         updateMatchSuggestions();
+
+    updateGenresButton();
 
     forceUiScale = false;
     resized();
@@ -2160,7 +2175,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.vuInputSmoothing = vuInputSmoothingMs;
     settings.showMatch = full ? (showMatch ? 1 : 0) : preserved.showMatch;
     settings.uiScalePercent = uiScalePercent;
-    settings.genreProfile = genreProfileIndex;
+    settings.genreProfile = full ? genreProfileIndex : preserved.genreProfile;
     settings.fullscreenReference = fullscreenReference ? 1 : 0;
     settings.matchSource = full ? matchSource : preserved.matchSource;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
@@ -2631,6 +2646,9 @@ void LudensScopeEditor::applyEdition()
         showDifference = false;
         showNoteGrid = false;
         showMatch = false;
+        genreProfileIndex = -1;
+        spectrumView.setGenreProfile (-1);
+        meterPanel.setGenreInfo (-1);
         gainStaging = false;
         levelMatch = false;
         mirror = false;
@@ -2663,8 +2681,35 @@ void LudensScopeEditor::applyEdition()
     syncSnapshots();
     applyReferenceSettings();
 
+    updateGenresButton();
     resized();
     repaint();
+}
+
+void LudensScopeEditor::updateGenresButton()
+{
+    const bool full = isFull();
+    genresButton.setEnabled (full);
+    genresButton.setButtonText (full ? "GENRES" : "GENRES (Unlock)");
+    genresButton.setToggleState (full && genreProfileIndex >= 0,
+                                 juce::dontSendNotification);
+
+    if (! full)
+    {
+        genresButton.setTooltip ("Genre profiles are a PRO feature - press UNLOCK");
+        return;
+    }
+
+    if (genreProfileIndex >= 0 && genreProfileIndex < genreprofiles::count())
+    {
+        const auto* gp = genreprofiles::all[genreProfileIndex];
+        genresButton.setTooltip ("Genre corridor: " + juce::String (gp != nullptr ? gp->name : "")
+                                 + " - click to choose or hide");
+    }
+    else
+    {
+        genresButton.setTooltip ("Genre corridor is hidden - click to choose a genre");
+    }
 }
 
 void LudensScopeEditor::updateMatchSuggestions()
@@ -2675,6 +2720,12 @@ void LudensScopeEditor::updateMatchSuggestions()
                            && genreProfileIndex >= 0
                            && genreProfileIndex < genreprofiles::count();
     const auto* genre = genreMode ? genreprofiles::all[genreProfileIndex] : nullptr;
+
+    if (matchSource == 1 && genre == nullptr)
+    {
+        spectrumView.setMatchSuggestions (matchLines, showMatch);
+        return;
+    }
 
     if (genre == nullptr && ! hasReference)
     {
@@ -3079,17 +3130,6 @@ void LudensScopeEditor::undoReset()
         processor.setSelectedSnapshot (undoSnapshotSlot);
     }
 
-    if (undoReferenceValid && undoReferenceAudio != nullptr)
-    {
-        processor.restoreReferenceAudio (undoReferenceAudio, undoReferenceLufs,
-                                         undoLoopStart, undoLoopEnd, undoPosition);
-        processor.setReferenceCurveInfo (undoReferencePath, undoReferenceDb.data(), true);
-        referencePath = undoReferencePath;
-        hasReference = true;
-        referenceDb = undoReferenceDb;
-        spectrumView.setReference (referenceDb.data(), true);
-    }
-
     analyzer.restoreAverage (undoAverage.data());
     analyzer.restorePeaks (undoPeaks.data());
 
@@ -3118,21 +3158,6 @@ void LudensScopeEditor::resetDisplay()
     undoAverage = analyzer.averageLevels();
     undoPeaks = analyzer.peaks();
 
-    undoReferenceValid = processor.hasReferenceAudio();
-
-    if (undoReferenceValid)
-    {
-        undoReferenceAudio = processor.copyReferenceAudio();
-        undoReferenceLufs = processor.referenceLufs();
-        undoLoopStart = processor.referenceLoopStartSeconds();
-        undoLoopEnd = processor.referenceLoopEndSeconds();
-
-        const double rate = preparedSampleRate > 0.0 ? preparedSampleRate : 48000.0;
-        undoPosition = (double) processor.referencePositionSamples() / rate;
-        undoReferenceDb = referenceDb;
-        undoReferencePath = referencePath;
-    }
-
     undoTruePeakOvers = truePeakOvers;
     undoTruePeakHold = truePeakHoldDb;
 
@@ -3145,17 +3170,12 @@ void LudensScopeEditor::resetDisplay()
     truePeakLeft.reset();
     truePeakRight.reset();
 
-    hasReference = false;
-    referencePath.clear();
-    spectrumView.setReference (nullptr, false);
     spectrogramView.clear();
 
     if (processor.isSnapshotFilled (snapshotSlot))
         processor.clearSnapshot (snapshotSlot);
 
     syncSnapshots();
-
-    processor.clearReferenceAudio();
 
     clearGuideSolo();
 

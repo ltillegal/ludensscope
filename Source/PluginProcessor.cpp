@@ -1143,7 +1143,7 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
 
         if (version >= 19)
         {
-            view.genreProfile = juce::jlimit (0, 63, stream.readInt());
+            view.genreProfile = juce::jlimit (-1, 63, stream.readInt());
             view.fullscreenReference = stream.readInt() != 0 ? 1 : 0;
         }
 

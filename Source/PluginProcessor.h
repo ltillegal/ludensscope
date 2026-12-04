@@ -223,7 +223,7 @@ public:
         int vuInputSmoothing = 80;
         int showMatch = 0;
         int uiScalePercent = 0;
-        int genreProfile = 0;
+        int genreProfile = -1;
         int fullscreenReference = 1;
         int matchSource = 0; // 0 = reference file, 1 = genre median
     };

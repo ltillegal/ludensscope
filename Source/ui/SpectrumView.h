@@ -167,8 +167,12 @@ public:
 
     int getGenreProfile() const noexcept { return genreIndex; }
 
-    // Absolute genre index chosen from the header dropdown.
+    // Absolute genre index chosen from the genre menu.
     std::function<void (int)> onGenreSelect;
+
+    // The rail GENRES button opens the same menu; the target keeps the popup
+    // next to the button instead of centring it on the spectrum.
+    void openGenreMenu (juce::Component* target = nullptr) { showGenreMenu (target); }
 
     void setReferencePlaceholder (const juce::String& text)
     {
@@ -233,39 +237,14 @@ public:
             }
         }
 
-        if (! overSnapshot && genreIndex >= 0 && genreprofiles::count() > 0)
+        if (! overSnapshot && plotArea().contains (e.position))
         {
-            const auto chip = genreChipRect();
-
-            if (! chip.isEmpty() && chip.contains (e.position))
-            {
-                setMouseCursor (juce::MouseCursor::PointingHandCursor);
-                setTooltip ("Genre profile: click to choose from the list. "
-                            "Amber line = genre median, band = p10-p90.");
-            }
-            else if (plotArea().contains (e.position))
-            {
-                setMouseCursor (juce::MouseCursor::CrosshairCursor);
-                setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
-            }
-            else
-            {
-                setMouseCursor (juce::MouseCursor::NormalCursor);
-                setTooltip (juce::String());
-            }
+            setMouseCursor (juce::MouseCursor::CrosshairCursor);
+            setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
         }
         else if (overSnapshot)
         {
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
-        }
-        else if (plotArea().contains (e.position))
-        {
-            setMouseCursor (juce::MouseCursor::CrosshairCursor);
-
-            // Keep this one static: the tooltip window keeps the height it was
-            // shown with, so a line appended per mouse move was clipped. The
-            // stereo readout lives in the inspector box instead.
-            setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
         }
         else
         {
@@ -326,18 +305,6 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        // The whole genre chip is a dropdown.
-        if (genreIndex >= 0 && genreprofiles::count() > 0)
-        {
-            const auto chip = genreChipRect();
-
-            if (! chip.isEmpty() && chip.contains (e.position))
-            {
-                showGenreMenu();
-                return;
-            }
-        }
-
         for (int i = 0; i < snapshotCount; ++i)
         {
             if (snapshotLetterAreas[(size_t) i].contains (e.position))
@@ -390,8 +357,6 @@ public:
         g.drawText ("SPECTRUM  " + rangeText()
                         + (showStereoField && hasStereoField ? "   + STEREO" : juce::String()),
                     titleRow, juce::Justification::centredLeft);
-
-        drawGenreChip (g);
 
         // Snapshot slots A-D, scaled with the rest of the UI.
         const float snapScale = uiScale;
@@ -1294,7 +1259,7 @@ private:
             || label == "doom" || label == "core" || label == "black";
     }
 
-    void showGenreMenu()
+    void showGenreMenu (juce::Component* target = nullptr)
     {
         const int count = genreprofiles::count();
 
@@ -1304,6 +1269,10 @@ private:
         juce::PopupMenu metal;
         juce::PopupMenu menu;
         menu.addSectionHeader ("Genre profile");
+
+        const int offId = count + 1;
+        menu.addItem (offId, "Off - hide the corridor", true, genreIndex < 0);
+        menu.addSeparator();
 
         for (int i = 0; i < count; ++i)
         {
@@ -1347,18 +1316,24 @@ private:
         if (! metalAdded && metal.getNumItems() > 0)
             menu.addSubMenu ("METAL", metal);
 
-        const auto chip = genreChipRect();
-        auto options = juce::PopupMenu::Options().withTargetComponent (this);
-
-        if (! chip.isEmpty())
-            options = options.withTargetScreenArea (localAreaToGlobal (chip.toNearestInt()));
+        auto options = juce::PopupMenu::Options().withTargetComponent (target != nullptr ? target : this);
 
         juce::Component::SafePointer<SpectrumView> safe (this);
 
-        menu.showMenuAsync (options, [safe] (int result)
+        menu.showMenuAsync (options, [safe, offId] (int result)
         {
             if (safe == nullptr || result <= 0)
                 return;
+
+            if (result == offId)
+            {
+                if (safe->onGenreSelect)
+                    safe->onGenreSelect (-1);
+                else
+                    safe->setGenreProfile (-1);
+
+                return;
+            }
 
             const int index = result - 1;
 
@@ -1370,84 +1345,6 @@ private:
             else
                 safe->setGenreProfile (index);
         });
-    }
-
-    // The genre chip lives in the header, left of the SNAP slots: inside the
-    // plot it collided with the "reference is a pro feature" badge in Lite.
-    juce::Rectangle<float> genreChipRect() const noexcept
-    {
-        const auto titleRow = getLocalBounds().toFloat().reduced (12.0f).removeFromTop (16.0f);
-        const float s = uiScale;
-        const float snapX = titleRow.getRight() - (44.0f + 112.0f) * s;
-
-        // The chip must never run into the panel title, which grows with the
-        // range and the stereo suffix: measure it and shrink, then give up.
-        const juce::String title = "SPECTRUM  " + rangeText()
-                                 + (showStereoField && hasStereoField ? "   + STEREO" : juce::String());
-        const float titleWidth = juce::GlyphArrangement::getStringWidth (
-            theme::detailFont (10.5f, uiScale), title);
-        const float titleEnd = titleRow.getX() + titleWidth + 10.0f * s;
-
-        const float room = snapX - 18.0f * s - titleEnd;
-        const float w = juce::jmin (124.0f * s, room);
-
-        // If the header cannot hold the labelled chip, keep a compact
-        // dropdown button instead of dropping the genre selector entirely.
-        if (w < 24.0f * s)
-            return {};
-
-        return { snapX - 18.0f * s - w, titleRow.getY() + 1.0f * s, w, 14.0f * s };
-    }
-
-    void drawGenreChip (juce::Graphics& g) const
-    {
-        if (genreIndex < 0 || genreprofiles::count() == 0)
-            return;
-
-        const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1, genreIndex)];
-
-        if (gp == nullptr)
-            return;
-
-        const auto chip = genreChipRect();
-
-        if (chip.isEmpty())
-            return;
-
-        g.setColour (theme::panel.withAlpha (0.75f));
-        g.fillRoundedRectangle (chip, 4.0f);
-        g.setColour (theme::panelLine.withAlpha (0.7f));
-        g.drawRoundedRectangle (chip.reduced (0.5f), 4.0f, 1.0f);
-
-        const bool compact = chip.getWidth() < 74.0f * uiScale;
-
-        if (! compact)
-        {
-            const auto font = theme::detailFont (8.0f, uiScale);
-            const juce::String label (gp->label);
-            const juce::String withCount = label + "  n=" + juce::String (gp->measured);
-            auto textArea = chip.withTrimmedLeft (6.0f * uiScale)
-                                .withTrimmedRight (14.0f * uiScale);
-            const juce::String text = juce::GlyphArrangement::getStringWidth (font, withCount)
-                                              < textArea.getWidth()
-                                          ? withCount : label;
-
-            g.setFont (font);
-            g.setColour (theme::text);
-            g.drawText (text, textArea, juce::Justification::centred);
-        }
-
-        // The chip is a dropdown, not a stepper: a small chevron replaces the
-        // old < > arrows and the whole rectangle opens the genre menu.
-        const float cx = compact ? chip.getCentreX()
-                                 : chip.getRight() - 6.0f * uiScale;
-        const float cy = chip.getCentreY();
-        juce::Path chevron;
-        chevron.addTriangle (cx - 3.0f * uiScale, cy - 1.5f * uiScale,
-                             cx + 3.0f * uiScale, cy - 1.5f * uiScale,
-                             cx, cy + 2.0f * uiScale);
-        g.setColour (theme::textDim);
-        g.fillPath (chevron);
     }
 
     // A tiny legend for the curves that share the plot. Without it the dashed

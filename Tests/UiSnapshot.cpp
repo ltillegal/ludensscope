@@ -746,6 +746,7 @@ int main (int argc, char** argv)
         auto view = processor.getViewSettings();
         view.stereoField = 1;
         view.sideCurve = 1;
+        view.genreProfile = 0;
         processor.setViewSettings (view);
     }
 
@@ -1496,6 +1497,23 @@ int main (int argc, char** argv)
         && waveformEnergy > 0.01f;
     std::printf ("reference waveform columns %d, energy %.2f (%s)\n",
                  (int) waveform.size() / 2, waveformEnergy, waveformOk ? "ok" : "FAIL");
+
+    // RESET clears the meters and the selected snapshot, but the reference
+    // file, its curve and its slot must stay loaded.
+    const juce::String referencePathBeforeReset = processor.getReferencePath();
+    const bool referenceLoadedBeforeReset = processor.hasReferenceAudio();
+    const bool resetCalled = scopeEditor != nullptr;
+
+    if (resetCalled)
+        scopeEditor->resetForTesting();
+
+    const bool resetKeepsReference = resetCalled
+        && referenceLoadedBeforeReset
+        && processor.hasReferenceAudio()
+        && processor.getReferencePath() == referencePathBeforeReset
+        && processor.getReferenceSettings().valid
+        && scopeEditor->isReferenceCurveVisible();
+    std::printf ("reset keeps reference: %s\n", resetKeepsReference ? "ok" : "FAIL");
 
     // Loop range: playback must stay inside [0.5, 1.0] s.
     processor.setReferenceLoopRange (0.5, 1.0);
