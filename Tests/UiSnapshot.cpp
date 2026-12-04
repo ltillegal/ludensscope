@@ -184,8 +184,9 @@ namespace
         const bool oldOk = updateState::isStale (old);
 
         const juce::String notes =
-            "## 1.3.20\n\n"
+            "## 1.3.21\n\n"
             "- **Startup update banner** with what's new\n"
+            "  and release-note highlights\n"
             "- Direct installer link for this OS\n"
             "- RESET keeps the REF file\n"
             "- Fourth tasty line\n"
@@ -193,7 +194,7 @@ namespace
 
         const auto highlights = parseUpdateHighlights (notes);
         const bool highlightsOk = highlights.size() == 4
-                                  && highlights[0] == "Startup update banner with what's new"
+                                  && highlights[0] == "Startup update banner with what's new and release-note highlights"
                                   && highlights[1].startsWith ("Direct installer link");
 
         updateState::State cached;

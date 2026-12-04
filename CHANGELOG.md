@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.21
+
+- The startup update banner now joins wrapped release-note lines, so all four
+  highlights are complete sentences instead of the first line of each bullet.
+- Linux updates pick the exact installer: `linux.deb` on x86_64 and
+  `linux-arm64.deb` on ARM64. The old loose match could select the wrong one.
+- Everything else is unchanged from 1.3.20: the update banner, the RESET fix
+  that keeps the REF file, and the rest of the 1.3 line.
+
+
 ## 1.3.20
 
 - The plugin now shows a startup update banner when a newer release exists:

@@ -224,6 +224,21 @@ inline juce::StringArray parseUpdateHighlights (const juce::String& body, int ma
     const juce::StringArray lines = juce::StringArray::fromLines (body);
     juce::StringArray highlights;
 
+    juce::String current;
+
+    const auto flush = [&]
+    {
+        if (current.isEmpty())
+            return false;
+
+        if (current.length() > 140)
+            current = current.substring (0, 137) + "...";
+
+        highlights.add (current);
+        current.clear();
+        return highlights.size() >= maxLines;
+    };
+
     for (const auto& raw : lines)
     {
         auto line = raw.trim();
@@ -232,25 +247,29 @@ inline juce::StringArray parseUpdateHighlights (const juce::String& body, int ma
             || line.startsWith ("#") || line.startsWith ("|")
             || line.startsWith ("![") || line.startsWith ("<!--"))
         {
+            if (flush())
+                break;
+
             continue;
         }
 
-        if (! (line.startsWith ("-") || line.startsWith ("*") || line.startsWith ("+")))
+        if (line.startsWith ("-") || line.startsWith ("*") || line.startsWith ("+"))
+        {
+            if (flush())
+                break;
+
+            current = clean (line.substring (1).trim());
             continue;
+        }
 
-        line = clean (line.substring (1).trim());
-
-        if (line.isEmpty())
-            continue;
-
-        if (line.length() > 140)
-            line = line.substring (0, 137) + "...";
-
-        highlights.add (line);
-
-        if (highlights.size() >= maxLines)
-            break;
+        // GitHub wraps release-note bullets over several lines. Join the
+        // continuation until the next bullet, heading or blank line.
+        if (current.isNotEmpty())
+            current += " " + clean (line);
     }
+
+    if (highlights.size() < maxLines)
+        flush();
 
     if (highlights.isEmpty())
     {
@@ -318,9 +337,18 @@ inline UpdateInfo performUpdateCheck()
     const juce::String platform = "windows";
     const juce::String extension = ".exe";
    #else
+   #if JUCE_ARM
+    const juce::String platform = "linux-arm64";
+   #else
     const juce::String platform = "linux";
+   #endif
     const juce::String extension = ".deb";
    #endif
+
+    // Release asset names are stable: LudensScope-<platform><extension>.
+    // Prefer the exact name; the loose fallback exists for older releases but
+    // must not let x86_64 pick "linux-arm64.deb" (or the other way around).
+    const juce::String expectedName = "LudensScope-" + platform + extension;
 
     if (auto* assets = json["assets"].getArray())
     {
@@ -332,7 +360,14 @@ inline UpdateInfo performUpdateCheck()
             {
                 info.checksumUrl = asset["browser_download_url"].toString();
             }
-            else if (name.containsIgnoreCase (platform) && name.endsWithIgnoreCase (extension))
+            else if (name.equalsIgnoreCase (expectedName))
+            {
+                info.assetName = name;
+                info.downloadUrl = asset["browser_download_url"].toString();
+            }
+            else if (info.assetName.isEmpty()
+                     && name.containsIgnoreCase (platform)
+                     && name.endsWithIgnoreCase (extension))
             {
                 info.assetName = name;
                 info.downloadUrl = asset["browser_download_url"].toString();
