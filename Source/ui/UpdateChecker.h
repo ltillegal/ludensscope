@@ -337,9 +337,18 @@ inline UpdateInfo performUpdateCheck()
     const juce::String platform = "windows";
     const juce::String extension = ".exe";
    #else
+   #if JUCE_ARM
+    const juce::String platform = "linux-arm64";
+   #else
     const juce::String platform = "linux";
+   #endif
     const juce::String extension = ".deb";
    #endif
+
+    // Release asset names are stable: LudensScope-<platform><extension>.
+    // Prefer the exact name; the loose fallback exists for older releases but
+    // must not let x86_64 pick "linux-arm64.deb" (or the other way around).
+    const juce::String expectedName = "LudensScope-" + platform + extension;
 
     if (auto* assets = json["assets"].getArray())
     {
@@ -351,7 +360,14 @@ inline UpdateInfo performUpdateCheck()
             {
                 info.checksumUrl = asset["browser_download_url"].toString();
             }
-            else if (name.containsIgnoreCase (platform) && name.endsWithIgnoreCase (extension))
+            else if (name.equalsIgnoreCase (expectedName))
+            {
+                info.assetName = name;
+                info.downloadUrl = asset["browser_download_url"].toString();
+            }
+            else if (info.assetName.isEmpty()
+                     && name.containsIgnoreCase (platform)
+                     && name.endsWithIgnoreCase (extension))
             {
                 info.assetName = name;
                 info.downloadUrl = asset["browser_download_url"].toString();
