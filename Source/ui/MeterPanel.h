@@ -727,10 +727,14 @@ private:
 
         // The genre reference sits directly under the status pill: the pill
         // judges the mix against the platform target, this line against the
-        // measured corridor of the selected genre.
-        area.removeFromTop (2.0f);
-        drawGenreRow (g, area.removeFromTop (11.0f));
-        area.removeFromTop (2.0f);
+        // measured corridor of the selected genre. With no genre (Lite, or
+        // GENRES -> Off) the row is omitted instead of leaving a blank gap.
+        if (genreInfo != nullptr)
+        {
+            area.removeFromTop (2.0f);
+            drawGenreRow (g, area.removeFromTop (11.0f));
+            area.removeFromTop (2.0f);
+        }
 
         drawLevelBar (g, area.removeFromTop (9.0f), integrated, colour, true);
     }

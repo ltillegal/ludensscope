@@ -1488,17 +1488,19 @@ private:
         band.closeSubPath();
 
         // With a user reference loaded the genre corridor stays on screen but
-        // fades back: two competing references are unreadable, yet the genre
-        // chip has to keep doing something.
+        // fades back: two competing references are unreadable, yet the GENRES
+        // button has to keep doing something.
         const float fade = hasReference ? 0.45f : 1.0f;
 
         if (! medianOnly)
         {
-            g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.14f * fade), plot.getY(),
-                                                               theme::accent.withAlpha (0.015f * fade), plot.getBottom()));
+            // Amber, like the median line: a cyan band disappeared into the
+            // cyan live curve and read as a smudge instead of a corridor.
+            g.setGradientFill (juce::ColourGradient::vertical (theme::accent2.withAlpha (0.13f * fade), plot.getY(),
+                                                               theme::accent2.withAlpha (0.015f * fade), plot.getBottom()));
             g.fillPath (band);
 
-            g.setColour (theme::accent.withAlpha (0.16f * fade));
+            g.setColour (theme::accent2.withAlpha (0.22f * fade));
             g.strokePath (band, juce::PathStrokeType (0.9f));
             return;
         }

@@ -186,6 +186,7 @@ namespace
         const juce::String notes =
             "## 1.5.1\n\n"
             "- **GENRES** button replaces MONO\n"
+            "  and hides the old header chip\n"
             "- RESET now keeps the REF file\n"
             "- [Direct download](https://example.com/x.pkg) for this OS\n"
             "- Fourth tasty line\n"
@@ -193,7 +194,7 @@ namespace
 
         const auto highlights = parseUpdateHighlights (notes);
         const bool highlightsOk = highlights.size() == 4
-                                  && highlights[0] == "GENRES button replaces MONO"
+                                  && highlights[0] == "GENRES button replaces MONO and hides the old header chip"
                                   && highlights[1] == "RESET now keeps the REF file"
                                   && highlights[2].startsWith ("Direct download for this OS");
 

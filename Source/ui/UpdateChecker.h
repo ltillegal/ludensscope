@@ -224,6 +224,21 @@ inline juce::StringArray parseUpdateHighlights (const juce::String& body, int ma
     const juce::StringArray lines = juce::StringArray::fromLines (body);
     juce::StringArray highlights;
 
+    juce::String current;
+
+    const auto flush = [&]
+    {
+        if (current.isEmpty())
+            return false;
+
+        if (current.length() > 140)
+            current = current.substring (0, 137) + "...";
+
+        highlights.add (current);
+        current.clear();
+        return highlights.size() >= maxLines;
+    };
+
     for (const auto& raw : lines)
     {
         auto line = raw.trim();
@@ -232,25 +247,29 @@ inline juce::StringArray parseUpdateHighlights (const juce::String& body, int ma
             || line.startsWith ("#") || line.startsWith ("|")
             || line.startsWith ("![") || line.startsWith ("<!--"))
         {
+            if (flush())
+                break;
+
             continue;
         }
 
-        if (! (line.startsWith ("-") || line.startsWith ("*") || line.startsWith ("+")))
+        if (line.startsWith ("-") || line.startsWith ("*") || line.startsWith ("+"))
+        {
+            if (flush())
+                break;
+
+            current = clean (line.substring (1).trim());
             continue;
+        }
 
-        line = clean (line.substring (1).trim());
-
-        if (line.isEmpty())
-            continue;
-
-        if (line.length() > 140)
-            line = line.substring (0, 137) + "...";
-
-        highlights.add (line);
-
-        if (highlights.size() >= maxLines)
-            break;
+        // GitHub wraps release-note bullets over several lines. Join the
+        // continuation until the next bullet, heading or blank line.
+        if (current.isNotEmpty())
+            current += " " + clean (line);
     }
+
+    if (highlights.size() < maxLines)
+        flush();
 
     if (highlights.isEmpty())
     {
