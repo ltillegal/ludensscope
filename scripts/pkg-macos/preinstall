@@ -1,0 +1,54 @@
+#!/bin/bash
+# LudensScope macOS package: move old system-level plug-ins out of the way
+# before the payload is written. They are kept in a dated backup folder, not
+# deleted, so a failed install can always be undone by hand.
+#
+# LUDENSCOPE_PKG_ROOT and LUDENSCOPE_PKG_LOG exist for the local test harness;
+# a real Installer run uses "/" and /var/log/ludensscope-install.log.
+
+set -u
+
+ROOT="${LUDENSCOPE_PKG_ROOT:-/}"
+ROOT="${ROOT%/}"
+STAMP="$(date '+%Y%m%d-%H%M%S')"
+LOG="${LUDENSCOPE_PKG_LOG:-$ROOT/var/log/ludensscope-install.log}"
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || LOG="/tmp/ludensscope-install.log"
+touch "$LOG" 2>/dev/null || LOG="/dev/null"
+
+log()
+{
+    printf '%s preinstall: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null || true
+}
+
+BACKUP="$ROOT/Library/Application Support/LudensScope/removed-old-plugins/$STAMP"
+
+move_old()
+{
+    local path="$1"
+    local label="$2"
+
+    if [ ! -e "$path" ]; then
+        return 0
+    fi
+
+    if ! mkdir -p "$BACKUP" 2>/dev/null; then
+        log "cannot create backup folder $BACKUP; leaving $path"
+        return 0
+    fi
+
+    if mv "$path" "$BACKUP/$label" 2>/dev/null; then
+        log "moved $path -> $BACKUP/$label"
+    else
+        log "could not move $path"
+    fi
+}
+
+log "start (backup: $BACKUP)"
+
+move_old "$ROOT/Library/Audio/Plug-Ins/VST3/LudensScope.vst3" "VST3-LudensScope.vst3"
+move_old "$ROOT/Library/Audio/Plug-Ins/Components/LudensScope.component" "AU-LudensScope.component"
+move_old "$ROOT/Library/Audio/Plug-Ins/CLAP/LudensScope.clap" "CLAP-LudensScope.clap"
+
+log "done"
+exit 0

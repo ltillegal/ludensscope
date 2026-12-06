@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.23
+
+- The macOS installer now clears older copies before installing. System-level
+  VST3/AU/CLAP bundles in `/Library/Audio/Plug-Ins` are moved to
+  `/Library/Application Support/LudensScope/removed-old-plugins/<date>/`, and
+  older per-user copies in `~/Library/Audio/Plug-Ins` are moved to
+  `~/Library/Application Support/LudensScope/removed-old-plugins/<date>/`.
+  A stale copy in the user folder can no longer shadow the new system install.
+- The version is visible in the header (`STEREO ANALYZER v1.3.23`) so it is
+  obvious which binary the DAW has loaded.
+- Everything else is unchanged from 1.3.22.
+
+
 ## 1.3.22
 
 - `SNAP` replaces the `MONO` button in the right rail. Each press cycles the

@@ -1,0 +1,137 @@
+#!/bin/bash
+# LudensScope macOS package: after the system payload is installed, move older
+# per-user copies out of ~/Library. A user-level VST3/AU shadows the system one
+# in several DAWs, so leaving it in place makes the update look ignored.
+#
+# Only copies whose version is <= the newly installed system version are
+# moved. A newer user copy (for example a deliberate 1.5 test build) stays.
+# Everything is kept in a dated backup folder.
+
+set -u
+
+ROOT="${LUDENSCOPE_PKG_ROOT:-/}"
+ROOT="${ROOT%/}"
+STAMP="$(date '+%Y%m%d-%H%M%S')"
+LOG="${LUDENSCOPE_PKG_LOG:-$ROOT/var/log/ludensscope-install.log}"
+PLISTBUDDY="${LUDENSCOPE_PLISTBUDDY:-/usr/libexec/PlistBuddy}"
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || LOG="/tmp/ludensscope-install.log"
+touch "$LOG" 2>/dev/null || LOG="/dev/null"
+
+log()
+{
+    printf '%s postinstall: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null || true
+}
+
+read_version()
+{
+    "$PLISTBUDDY" -c 'Print :CFBundleShortVersionString' "$1" 2>/dev/null \
+        | tr -d '\r' | head -n 1
+}
+
+# True when $1 <= $2, comparing up to three numeric components.
+version_le()
+{
+    /usr/bin/awk -v have="$1" -v want="$2" 'BEGIN {
+        n = split(have, a, ".");
+        m = split(want, b, ".");
+        for (i = 1; i <= 3; ++i) {
+            av = (i <= n) ? a[i] + 0 : 0;
+            bv = (i <= m) ? b[i] + 0 : 0;
+            if (av < bv) exit 0;
+            if (av > bv) exit 1;
+        }
+        exit 0;
+    }'
+}
+
+system_vst3="$ROOT/Library/Audio/Plug-Ins/VST3/LudensScope.vst3"
+system_clap="$ROOT/Library/Audio/Plug-Ins/CLAP/LudensScope.clap"
+
+if [ ! -f "$system_vst3/Contents/Info.plist" ]; then
+    log "no installed VST3 found at $system_vst3; skipping user-copy cleanup"
+    exit 0
+fi
+
+reference_version="$(read_version "$system_vst3/Contents/Info.plist")"
+
+if [ -z "$reference_version" ]; then
+    log "cannot read installed VST3 version; skipping user-copy cleanup"
+    exit 0
+fi
+
+log "start; installed version $reference_version"
+
+for home in "$ROOT"/Users/*; do
+    [ -d "$home" ] || continue
+
+    case "$(basename "$home")" in
+        Shared|Guest) continue ;;
+    esac
+
+    backup="$home/Library/Application Support/LudensScope/removed-old-plugins/$STAMP"
+    moved_any=0
+
+    move_user_bundle()
+    {
+        local path="$1"
+        local label="$2"
+        local version
+
+        [ -e "$path" ] || return 0
+        [ -f "$path/Contents/Info.plist" ] || return 0
+
+        version="$(read_version "$path/Contents/Info.plist")"
+
+        if [ -z "$version" ]; then
+            log "cannot read version of $path; leaving it"
+            return 0
+        fi
+
+        if ! version_le "$version" "$reference_version"; then
+            log "keeping newer user copy $path ($version > $reference_version)"
+            return 0
+        fi
+
+        if ! mkdir -p "$backup" 2>/dev/null; then
+            log "cannot create $backup; leaving $path"
+            return 0
+        fi
+
+        if mv "$path" "$backup/$label" 2>/dev/null; then
+            log "moved $path ($version) -> $backup/$label"
+            moved_any=1
+        else
+            log "could not move $path"
+        fi
+    }
+
+    move_user_bundle "$home/Library/Audio/Plug-Ins/VST3/LudensScope.vst3" \
+                     "VST3-LudensScope.vst3"
+    move_user_bundle "$home/Library/Audio/Plug-Ins/Components/LudensScope.component" \
+                     "AU-LudensScope.component"
+
+    user_clap="$home/Library/Audio/Plug-Ins/CLAP/LudensScope.clap"
+    if [ -e "$user_clap" ] && [ -e "$system_clap" ] && [ "$user_clap" -ot "$system_clap" ]; then
+        if mkdir -p "$backup" 2>/dev/null && mv "$user_clap" "$backup/CLAP-LudensScope.clap" 2>/dev/null; then
+            log "moved older user CLAP $user_clap -> $backup/CLAP-LudensScope.clap"
+            moved_any=1
+        else
+            log "could not move $user_clap"
+        fi
+    fi
+
+    if [ "$moved_any" -eq 1 ]; then
+        owner="$(stat -f '%Su' "$home" 2>/dev/null || true)"
+        if [ -n "$owner" ]; then
+            chown -R "$owner" "$backup" 2>/dev/null || true
+        fi
+    fi
+done
+
+# AU hosts cache components; ask the registrar to rebuild its list. A running
+# DAW still needs a restart/rescan, but this removes the most common stale AU.
+killall -9 AudioComponentRegistrar 2>/dev/null || true
+
+log "done"
+exit 0

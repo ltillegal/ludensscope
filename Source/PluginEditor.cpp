@@ -673,7 +673,8 @@ void LudensScopeEditor::paint (juce::Graphics& g)
 
     g.setFont (theme::detailFont (9.5f, uiScale));
     g.setColour (theme::textDim);
-    g.drawText ("STEREO ANALYZER", header, juce::Justification::centredLeft);
+    g.drawText ("STEREO ANALYZER   v" + juce::String (LUDENSCOPE_VERSION_STRING),
+                header, juce::Justification::centredLeft);
 
     if (isFull())
     {

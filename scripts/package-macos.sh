@@ -25,8 +25,16 @@ VERSION=${1:-1.1.0}
 BUILD=${2:-build}
 OUT=${3:-.}
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PKG_SCRIPTS="$SCRIPT_DIR/pkg-macos"
+
 ART="$BUILD/LudensScope_artefacts/Release"
 PKG="$OUT/LudensScope-macos.pkg"
+
+if [[ ! -x "$PKG_SCRIPTS/preinstall" || ! -x "$PKG_SCRIPTS/postinstall" ]]; then
+  echo "error: missing executable pkg scripts in $PKG_SCRIPTS" >&2
+  exit 1
+fi
 
 if [[ ! -d "$ART" ]]; then
   echo "error: no artefacts at $ART (run a Release build first)" >&2
@@ -88,6 +96,7 @@ PYTHON
 
 pkgbuild --root pkgroot --identifier com.ltillegal.ludensscope \
          --component-plist "$OUT/components.plist" \
+         --scripts "$PKG_SCRIPTS" \
          --version "$VERSION" --install-location / "$PKG"
 
 rm -f "$OUT/components.plist"
