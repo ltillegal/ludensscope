@@ -44,6 +44,23 @@ private:
     std::array<bool, 4> filled { false, false, false, false };
 };
 
+// Snapshot slot selector: one compact rail button that cycles A -> B -> C -> D.
+// The four small pills show both the selected slot and which slots already
+// hold a capture, so the separate SNAP letters in the spectrum header are not
+// needed anymore.
+class SnapButton : public juce::Button
+{
+public:
+    SnapButton() : juce::Button ("snap") {}
+
+    void setState (int activeSlot, const std::array<bool, 4>& slotFilled);
+    void paintButton (juce::Graphics&, bool isMouseOver, bool isMouseDown) override;
+
+private:
+    int active = 0;
+    std::array<bool, 4> filled { false, false, false, false };
+};
+
 class DonateButton : public juce::Button
 {
 public:
@@ -168,12 +185,21 @@ private:
     void applyTheme();
     void applyGainStaging();
     void updateMatchSuggestions();
-    void updateGenresButton();
+    void applyGenreVisibility();
+    bool genreFeatureEnabled() const noexcept
+    {
+        return isFull() && experimentalGenres;
+    }
+
+    void selectSnapshotSlot (int slot);
+    void cycleSnapshotSlot();
+    void updateSnapButton();
 
     bool hasMatchSource() const noexcept
     {
         if (matchSource == 1)
-            return genreProfileIndex >= 0 && genreProfileIndex < genreprofiles::count();
+            return genreFeatureEnabled()
+                && genreProfileIndex >= 0 && genreProfileIndex < genreprofiles::count();
 
         return hasReference;
     }
@@ -233,7 +259,7 @@ private:
     juce::Rectangle<int> railBounds;
     float uiScale = 1.0f;
     juce::TextButton captureButton { "CAPTURE" };
-    juce::TextButton genresButton { "GENRES" };
+    SnapButton snapButton;
     juce::TextButton spanButton { "SPAN 10" };
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
@@ -254,6 +280,7 @@ private:
     bool wasAudioActive = false; // lets the idle timer skip static repaints
     bool showMatch = false;
     int matchSource = 0; // 0 = reference file, 1 = genre median
+    bool experimentalGenres = false;
     bool hasReferenceBand = false;
     juce::String referenceBandPath;
     std::array<float, SpectrumAnalyzer::numBins> referenceLow {};

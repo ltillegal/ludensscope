@@ -185,8 +185,8 @@ namespace
 
         const juce::String notes =
             "## 1.5.1\n\n"
-            "- **GENRES** button replaces MONO\n"
-            "  and hides the old header chip\n"
+            "- **GENRES** moves to the spectrum header\n"
+            "  and is opt-in under Experimental\n"
             "- RESET now keeps the REF file\n"
             "- [Direct download](https://example.com/x.pkg) for this OS\n"
             "- Fourth tasty line\n"
@@ -194,7 +194,7 @@ namespace
 
         const auto highlights = parseUpdateHighlights (notes);
         const bool highlightsOk = highlights.size() == 4
-                                  && highlights[0] == "GENRES button replaces MONO and hides the old header chip"
+                                  && highlights[0] == "GENRES moves to the spectrum header and is opt-in under Experimental"
                                   && highlights[1] == "RESET now keeps the REF file"
                                   && highlights[2].startsWith ("Direct download for this OS");
 
@@ -773,6 +773,7 @@ int main (int argc, char** argv)
         view.stereoField = 1;
         view.sideCurve = 1;
         view.genreProfile = 0;
+        view.experimentalGenres = 1;
         processor.setViewSettings (view);
     }
 
@@ -968,6 +969,27 @@ int main (int argc, char** argv)
 
     std::printf ("VU layout: %s\n", vuLayoutOk ? "ok" : "FAIL");
 
+    // SNAP replaces MONO: one rail button cycles A -> B -> C -> D and keeps the
+    // processor's selected snapshot in step. Four clicks must return to A.
+    SnapButton* snapButton = nullptr;
+
+    for (auto* child : editor->getChildren())
+        if (auto* snap = dynamic_cast<SnapButton*> (child))
+            snapButton = snap;
+
+    const int snapBefore = processor.selectedSnapshot();
+    bool snapCycleOk = snapButton != nullptr;
+
+    for (int i = 0; snapButton != nullptr && i < 4; ++i)
+    {
+        snapButton->onClick();
+        const int expected = (snapBefore + i + 1) % LudensScopeProcessor::snapshotSlots;
+        snapCycleOk = snapCycleOk && processor.selectedSnapshot() == expected;
+    }
+
+    processor.setSelectedSnapshot (snapBefore);
+    std::printf ("SNAP cycle A-D: %s\n", snapCycleOk ? "ok" : "FAIL");
+
     // Exercise the reference curve so the snapshot also covers that path.
     if (auto* ludens = dynamic_cast<LudensScopeEditor*> (editor.get()))
     {
@@ -1083,7 +1105,7 @@ int main (int argc, char** argv)
         promo.currentVersion = juce::String (LUDENSCOPE_VERSION_STRING);
         promo.latestVersion = "1.5.1";
         promo.notes = "## 1.5.1\n\n"
-                      "- **GENRES** button replaces MONO\n"
+                      "- **GENRES** moves to the spectrum header\n"
                       "- RESET now keeps the REF file\n"
                       "- Suggested EQ follows the genre corridor\n"
                       "- Direct installer link for this OS\n";
@@ -1446,6 +1468,7 @@ int main (int argc, char** argv)
     testView.showMatch = 1;
     testView.uiScalePercent = 125;
     testView.genreProfile = 5;
+    testView.experimentalGenres = 1;
     testView.fullscreenReference = 0;
     testView.matchSource = 1;
     testView.spanIndex = 2;
@@ -1477,6 +1500,7 @@ int main (int argc, char** argv)
         && std::abs (restoredSettings.tiltDbPerOctave - 4.5f) < 1.0e-4f;
 
     const bool genrePersisted = restoredView.genreProfile == 5
+                              && restoredView.experimentalGenres == 1
                               && restoredView.fullscreenReference == 0
                               && restoredView.matchSource == 1;
     const bool viewPersisted = restoredView.guidesEnabled == 1
@@ -1764,7 +1788,8 @@ int main (int argc, char** argv)
            && sourceOk
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
-           && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && licenceOk && activationOk
+           && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
+           && licenceOk && activationOk
            && targetCycleOk && targetGainOk
            && liteLayoutOk ? 0 : 1;
 }

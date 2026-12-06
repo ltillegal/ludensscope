@@ -165,13 +165,25 @@ public:
         repaint();
     }
 
+    // GENRES is opt-in under OPTIONS -> Experimental. When it is off the
+    // header chip disappears and the corridor stays hidden, but the saved
+    // profile is left untouched so re-enabling restores the selection.
+    void setGenreFeatureEnabled (bool enabled)
+    {
+        if (genreFeatureEnabled == enabled)
+            return;
+
+        genreFeatureEnabled = enabled;
+        updateSnapshotAreas();
+        repaint();
+    }
+
     int getGenreProfile() const noexcept { return genreIndex; }
 
     // Absolute genre index chosen from the genre menu.
     std::function<void (int)> onGenreSelect;
 
-    // The rail GENRES button opens the same menu; the target keeps the popup
-    // next to the button instead of centring it on the spectrum.
+    // The header chip opens the genre menu in place.
     void openGenreMenu (juce::Component* target = nullptr) { showGenreMenu (target); }
 
     void setReferencePlaceholder (const juce::String& text)
@@ -224,27 +236,17 @@ public:
         cursorActive = true;
         cursorPosition = e.position;
 
-        bool overSnapshot = false;
+        const bool overGenre = genreFeatureEnabled && genreChipArea.contains (e.position);
 
-        for (int i = 0; i < snapshotCount; ++i)
-        {
-            if (snapshotLetterAreas[(size_t) i].contains (e.position))
-            {
-                overSnapshot = true;
-                setTooltip ("Snapshot " + juce::String::charToString (
-                    (juce::juce_wchar) ('A' + i)) + ": click to show it on the spectrum");
-                break;
-            }
-        }
-
-        if (! overSnapshot && plotArea().contains (e.position))
+        if (! overGenre && plotArea().contains (e.position))
         {
             setMouseCursor (juce::MouseCursor::CrosshairCursor);
             setTooltip ("Wheel: zoom. Double-click: reset. Shift/Alt-click: solo a guide zone.");
         }
-        else if (overSnapshot)
+        else if (overGenre)
         {
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            setTooltip ("GENRES: choose a genre corridor, or hide it");
         }
         else
         {
@@ -305,15 +307,10 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        for (int i = 0; i < snapshotCount; ++i)
+        if (genreFeatureEnabled && genreChipArea.contains (e.position))
         {
-            if (snapshotLetterAreas[(size_t) i].contains (e.position))
-            {
-                if (onSnapshotSelect)
-                    onSnapshotSelect (i);
-
-                return;
-            }
+            showGenreMenu (this);
+            return;
         }
 
         const bool guideModifier = e.mods.isShiftDown() || e.mods.isAltDown();
@@ -358,35 +355,8 @@ public:
                         + (showStereoField && hasStereoField ? "   + STEREO" : juce::String()),
                     titleRow, juce::Justification::centredLeft);
 
-        // Snapshot slots A-D, scaled with the rest of the UI.
-        const float snapScale = uiScale;
-        const juce::Rectangle<float> snapArea (titleRow.getRight() - 44.0f * snapScale
-                                                   - 112.0f * snapScale,
-                                               titleRow.getY(), 108.0f * snapScale,
-                                               titleRow.getHeight());
-        g.setFont (theme::labelFont (8.5f * snapScale));
-        g.setColour (theme::textDim);
-        g.drawText ("SNAP", snapArea.withWidth (32.0f * snapScale),
-                    juce::Justification::centredLeft);
-
-        for (int i = 0; i < snapshotCount; ++i)
-        {
-            const auto& letter = snapshotLetterAreas[(size_t) i];
-
-            if (i == selectedSnapshot)
-            {
-                g.setColour (snapshotColour (i).withAlpha (0.18f));
-                g.fillRoundedRectangle (letter.expanded (1.0f, 0.0f), 3.0f);
-                g.setColour (snapshotColour (i).withAlpha (0.75f));
-                g.drawRoundedRectangle (letter.expanded (1.0f, 0.0f), 3.0f, 1.0f);
-            }
-
-            g.setFont (theme::labelFont (9.0f * snapScale));
-            g.setColour (snapshotPresent[(size_t) i] ? snapshotColour (i)
-                                                     : theme::textDim.withAlpha (0.45f));
-            g.drawText (juce::String::charToString ((juce::juce_wchar) ('A' + i)),
-                        letter, juce::Justification::centred);
-        }
+        if (genreFeatureEnabled)
+            drawGenreChip (g);
 
         g.drawText ("dBFS", titleRow, juce::Justification::centredRight);
 
@@ -1198,23 +1168,62 @@ private:
     }
 
     // Hit areas must be valid before the first paint, otherwise the first
-    // click on a SNAP letter is swallowed.
+    // click on the GENRES chip is swallowed. The chip takes the old SNAP
+    // letters' place; the A-D slots now live on the rail SNAP button.
     void updateSnapshotAreas()
     {
         const auto titleRow = getLocalBounds().toFloat()
                                   .reduced (12.0f)
                                   .removeFromTop (16.0f);
         const float s = uiScale;
-        const float snapX = titleRow.getRight() - (44.0f + 112.0f) * s;
 
-        for (int i = 0; i < snapshotCount; ++i)
-        {
-            snapshotLetterAreas[(size_t) i] = juce::Rectangle<float> (
-                snapX + 36.0f * s + (float) i * 18.0f * s,
-                titleRow.getY() + 2.0f * s,
-                15.0f * s,
-                titleRow.getHeight() - 4.0f * s);
-        }
+        genreChipArea = {};
+
+        if (! genreFeatureEnabled)
+            return;
+
+        const float chipWidth = 150.0f * s;
+        const float right = titleRow.getRight() - 44.0f * s;
+        genreChipArea = juce::Rectangle<float> (right - chipWidth,
+                                                titleRow.getY() + 1.0f * s,
+                                                chipWidth,
+                                                titleRow.getHeight() - 2.0f * s);
+    }
+
+    void drawGenreChip (juce::Graphics& g) const
+    {
+        if (genreChipArea.isEmpty())
+            return;
+
+        const float s = uiScale;
+        const bool hover = cursorActive && genreChipArea.contains (cursorPosition);
+        const auto* gp = genreIndex >= 0 && genreIndex < genreprofiles::count()
+                             ? genreprofiles::all[genreIndex] : nullptr;
+
+        g.setColour (hover ? theme::panelTop.brighter (0.08f)
+                           : theme::panelTop.withAlpha (0.78f));
+        g.fillRoundedRectangle (genreChipArea, 4.0f * s);
+        g.setColour ((gp != nullptr ? theme::accent2 : theme::panelLine)
+                         .withAlpha (gp != nullptr ? 0.55f : 0.85f));
+        g.drawRoundedRectangle (genreChipArea.reduced (0.5f), 4.0f * s, 1.0f);
+
+        auto text = genreChipArea.reduced (7.0f * s, 0.0f);
+        auto label = text.removeFromLeft (50.0f * s);
+
+        g.setFont (theme::labelFont (8.4f * s));
+        g.setColour (theme::textDim);
+        g.drawText ("GENRES", label, juce::Justification::centredLeft);
+
+        const float dot = 2.4f * s;
+        g.setColour ((gp != nullptr ? theme::accent2 : theme::textDim).withAlpha (0.8f));
+        g.fillEllipse (text.getX() + 1.0f * s, genreChipArea.getCentreY() - dot * 0.5f,
+                       dot, dot);
+        text.removeFromLeft (7.0f * s);
+
+        g.setFont (theme::labelFont (8.8f * s));
+        g.setColour (gp != nullptr ? theme::accent2 : theme::textDim);
+        g.drawText (gp != nullptr ? juce::String (gp->label) : juce::String ("OFF"),
+                    text, juce::Justification::centredRight);
     }
 
     float frequencyForFraction (float fraction) const noexcept
@@ -1316,7 +1325,14 @@ private:
         if (! metalAdded && metal.getNumItems() > 0)
             menu.addSubMenu ("METAL", metal);
 
-        auto options = juce::PopupMenu::Options().withTargetComponent (target != nullptr ? target : this);
+        auto options = juce::PopupMenu::Options();
+
+        if (target != nullptr && target != this)
+            options = options.withTargetComponent (target);
+        else if (! genreChipArea.isEmpty())
+            options = options.withTargetScreenArea (localAreaToGlobal (genreChipArea.toNearestInt()));
+        else
+            options = options.withTargetComponent (this);
 
         juce::Component::SafePointer<SpectrumView> safe (this);
 
@@ -1489,7 +1505,7 @@ private:
 
         // With a user reference loaded the genre corridor stays on screen but
         // fades back: two competing references are unreadable, yet the GENRES
-        // button has to keep doing something.
+        // chip has to keep doing something.
         const float fade = hasReference ? 0.45f : 1.0f;
 
         if (! medianOnly)
@@ -1612,7 +1628,8 @@ private:
     std::array<std::array<float, numBins>, snapshotCount> snapshots {};
     std::array<bool, snapshotCount> snapshotPresent {};
     int selectedSnapshot = 0;
-    std::array<juce::Rectangle<float>, snapshotCount> snapshotLetterAreas {};
+    juce::Rectangle<float> genreChipArea {};
+    bool genreFeatureEnabled = false;
 
     bool hasReference = false;
     int genreIndex = 0;

@@ -226,6 +226,7 @@ public:
         int genreProfile = -1;
         int fullscreenReference = 1;
         int matchSource = 0; // 0 = reference file, 1 = genre median
+        int experimentalGenres = 0; // opt-in GENRES header/corridor (1.5)
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

@@ -7,7 +7,7 @@
 namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
-    constexpr int snapshotVersion = 20;
+    constexpr int snapshotVersion = 21;
 
     // One serialized reference slot is a path, the valid flag, the curve, the
     // LUFS figure and three doubles. Keep this next to the reader so a change in
@@ -145,6 +145,9 @@ namespace
                 return false;
 
             if (version >= 20 && ! reader.skip (4)) // suggested-EQ source
+                return false;
+
+            if (version >= 21 && ! reader.skip (4)) // experimental GENRES
                 return false;
         }
 
@@ -999,6 +1002,7 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.genreProfile);
     stream.writeInt (viewSettingsValue.fullscreenReference);
     stream.writeInt (viewSettingsValue.matchSource);
+    stream.writeInt (viewSettingsValue.experimentalGenres);
 
     syncActiveReferenceSlot();
 
@@ -1149,6 +1153,17 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
 
         if (version >= 20)
             view.matchSource = juce::jlimit (0, 1, stream.readInt());
+
+        if (version >= 21)
+        {
+            view.experimentalGenres = stream.readInt() != 0 ? 1 : 0;
+        }
+        else if (version >= 19 && view.genreProfile >= 0)
+        {
+            // Before 21 the corridor had no opt-in. Keep an existing selection
+            // visible instead of silently dropping it on the first 1.5 load.
+            view.experimentalGenres = 1;
+        }
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2
             && view.waterfallHistory != 4)

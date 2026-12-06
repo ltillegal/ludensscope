@@ -140,8 +140,8 @@ public:
 
         g.setColour (! button.isEnabled() ? theme::textDim
                                           : (button.getToggleState() ? theme::panelTop : theme::text));
-        // Two lines let the Lite label "GENRES (Unlock)" fit the narrow rail
-        // instead of being ellipsised to "GENRES (Unl...".
+        // Two lines keep long labels legible on the narrow rail instead of
+        // ellipsising them to a single truncated word.
         g.drawFittedText (button.getButtonText(), button.getLocalBounds(),
                           juce::Justification::centred, 2, 0.9f);
     }
@@ -230,6 +230,93 @@ void ReferenceSlotSwitch::mouseDown (const juce::MouseEvent& e)
 
     if (slot != active && onSelect)
         onSelect (slot);
+}
+
+namespace
+{
+juce::Colour snapshotSlotColour (int slot) noexcept
+{
+    switch (slot)
+    {
+        case 0:  return theme::cold;
+        case 1:  return theme::accent2;
+        case 2:  return theme::hot;
+        default: return theme::accent;
+    }
+}
+}
+
+void SnapButton::setState (int activeSlot, const std::array<bool, 4>& slotFilled)
+{
+    const int nextActive = juce::jlimit (0, 3, activeSlot);
+
+    if (nextActive == active && slotFilled == filled)
+        return;
+
+    active = nextActive;
+    filled = slotFilled;
+    repaint();
+}
+
+void SnapButton::paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown)
+{
+    const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+    const float corner = juce::jmin (bounds.getHeight() * 0.23f, 8.0f);
+    const float scale = juce::jlimit (0.75f, 1.5f, bounds.getHeight() / 40.0f);
+
+    auto fill = isMouseDown ? theme::panelTop
+                            : (isMouseOver ? theme::panel.brighter (0.04f) : theme::panel);
+
+    g.setColour (fill);
+    g.fillRoundedRectangle (bounds, corner);
+    g.setColour (theme::panelLine.brighter (0.10f));
+    g.drawRoundedRectangle (bounds, corner, 1.0f);
+
+    auto content = bounds.reduced (4.0f * scale, 2.5f * scale);
+    auto labelRow = content.removeFromTop (juce::jmax (11.0f * scale,
+                                                       content.getHeight() * 0.46f));
+
+    g.setFont (theme::labelFont (9.0f * scale));
+    g.setColour (theme::text);
+    g.drawText ("SNAP", labelRow, juce::Justification::centred);
+
+    const float dotHeight = juce::jmin (content.getHeight(), 13.0f * scale);
+    const auto dotRow = content.withSizeKeepingCentre (content.getWidth(), dotHeight);
+    const float gap = juce::jmax (1.0f, 2.0f * scale);
+    const float segmentWidth = (dotRow.getWidth() - gap * 3.0f) * 0.25f;
+
+    for (int i = 0; i < 4; ++i)
+    {
+        auto segment = dotRow.withWidth (segmentWidth)
+                             .translated (i * (segmentWidth + gap), 0.0f);
+        const auto colour = snapshotSlotColour (i);
+        const bool selected = i == active;
+        const bool present = filled[(size_t) i];
+
+        if (selected)
+        {
+            // A faint halo keeps the active slot readable without turning the
+            // button into a block of colour.
+            g.setColour (colour.withAlpha (0.16f));
+            g.fillRoundedRectangle (segment.expanded (1.0f, 1.0f), 3.0f * scale);
+            g.setColour (colour);
+            g.fillRoundedRectangle (segment, 3.0f * scale);
+        }
+        else
+        {
+            g.setColour (present ? colour.withAlpha (0.16f) : theme::panelTop.withAlpha (0.60f));
+            g.fillRoundedRectangle (segment, 3.0f * scale);
+            g.setColour (present ? colour.withAlpha (0.70f)
+                                 : theme::panelLine.brighter (0.15f));
+            g.drawRoundedRectangle (segment.reduced (0.5f), 3.0f * scale, 1.0f);
+        }
+
+        g.setFont (theme::labelFont (juce::jlimit (7.0f, 9.2f, 8.0f * scale)));
+        g.setColour (selected ? theme::bg
+                              : (present ? colour : theme::textDim));
+        g.drawText (juce::String::charToString ((juce::juce_wchar) ('A' + i)),
+                    segment, juce::Justification::centred);
+    }
 }
 
 void DonateButton::paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown)
@@ -378,21 +465,8 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     captureButton.onClick = [this] { if (! isFull()) { showUnlockDialog(); return; } captureReference(); };
     addAndMakeVisible (captureButton);
 
-    genresButton.setColour (juce::TextButton::buttonColourId, theme::panel);
-    genresButton.setColour (juce::TextButton::buttonOnColourId, theme::accent);
-    genresButton.setColour (juce::TextButton::textColourOffId, theme::text);
-    genresButton.setColour (juce::TextButton::textColourOnId, theme::bg);
-    genresButton.onClick = [this]
-    {
-        if (! isFull())
-        {
-            showUnlockDialog();
-            return;
-        }
-
-        spectrumView.openGenreMenu (&genresButton);
-    };
-    addAndMakeVisible (genresButton);
+    snapButton.onClick = [this] { cycleSnapshotSlot(); };
+    addAndMakeVisible (snapButton);
 
     spanButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     spanButton.setColour (juce::TextButton::textColourOffId, theme::text);
@@ -410,30 +484,21 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     spectrumView.onGenreSelect = [this] (int index)
     {
+        if (! genreFeatureEnabled())
+            return;
+
         const int count = juce::jmax (1, genreprofiles::count());
         genreProfileIndex = index < 0 ? -1 : ((index % count) + count) % count;
-        spectrumView.setGenreProfile (genreProfileIndex);
-        meterPanel.setGenreInfo (genreProfileIndex);
+        applyGenreVisibility();
 
-        if (genreProfileIndex < 0 && matchSource == 1 && showMatch)
-        {
-            showMatch = false;
-            matchLines.clear();
-            spectrumView.setShowMatch (false);
-            spectrumView.setMatchSuggestions (matchLines, false);
-        }
-        else if (showMatch && matchSource == 1)
-        {
+        if (showMatch && matchSource == 1)
             updateMatchSuggestions();
-        }
 
-        updateGenresButton();
         saveViewSettings();
         repaint();
     };
 
-    spectrumView.setGenreProfile (genreProfileIndex);
-    meterPanel.setGenreInfo (genreProfileIndex);
+    applyGenreVisibility();
 
     spectrumView.onGuideSolo = [this] (int index) { toggleGuideSolo (index); };
 
@@ -466,7 +531,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
    #endif
     guidesButton.setTooltip ("Placement guides; Shift/Alt-click a zone to solo that band");
     spanButton.setTooltip ("Frequency span in octaves (wheel over the spectrum zooms)");
-    genresButton.setTooltip ("Genre corridor and profile selection (PRO)");
+    snapButton.setTooltip ("Snapshot slot A - click to cycle A/B/C/D; CAPTURE stores in the selected slot");
     captureButton.setTooltip ("Store the averaged spectrum in the selected snapshot slot");
     freezeButton.setTooltip ("Freeze the spectrum, waterfall and meters");
     resetButton.setTooltip ("Reset meters, peaks and the selected snapshot; the reference stays loaded");
@@ -487,15 +552,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     spectrumView.onSnapshotSelect = [this] (int slot)
     {
-        if (! isFull())
-        {
-            showUnlockDialog();
-            return;
-        }
-
-        snapshotSlot = juce::jlimit (0, LudensScopeProcessor::snapshotSlots - 1, slot);
-        processor.setSelectedSnapshot (snapshotSlot);
-        spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+        selectSnapshotSlot (slot);
     };
 
     // Our own state file is authoritative in the kiosk session.
@@ -715,7 +772,7 @@ void LudensScopeEditor::resized()
         const int available = juce::jmax (0, rail.getHeight() - reclaimedHeight);
 
         juce::Component* const buttons[] = {
-            &fftButton, &guidesButton, &spanButton, &fullButton, &genresButton,
+            &fftButton, &guidesButton, &spanButton, &fullButton, &snapButton,
             &captureButton, &freezeButton, &undoButton, &resetButton, &donateButton
         };
 
@@ -1450,7 +1507,8 @@ void LudensScopeEditor::showFftMenu()
     suggestedEqMenu.addItem (730, "REF file",
                              full && (hasReference || (showMatch && matchSource == 0)),
                              showMatch && matchSource == 0);
-    suggestedEqMenu.addItem (731, "Genre corridor", full,
+    suggestedEqMenu.addItem (731, "Genre corridor",
+                             full && genreFeatureEnabled() && genreProfileIndex >= 0,
                              showMatch && matchSource == 1);
     referenceMenu.addSubMenu (full ? "Suggested EQ" : "Suggested EQ [PRO]", suggestedEqMenu);
     referenceMenu.addSeparator();
@@ -1492,6 +1550,12 @@ void LudensScopeEditor::showFftMenu()
     exportMenu.addItem (502, full ? "Track report (PDF)..." : "Track report (PDF) [PRO]",
                         full);
     menu.addSubMenu ("Export", exportMenu);
+
+    juce::PopupMenu experimentalMenu;
+    experimentalMenu.addSectionHeader ("Experimental");
+    experimentalMenu.addItem (770, full ? "Genres" : "Genres [PRO]", full,
+                              experimentalGenres);
+    menu.addSubMenu ("Experimental", experimentalMenu);
 
     menu.addSeparator();
     menu.addItem (630, pendingUpdateVersion.isNotEmpty()
@@ -1582,6 +1646,21 @@ void LudensScopeEditor::applyFftMenu (int result)
         if (fftExpanded)
             resized();
 
+        saveViewSettings();
+        repaint();
+        return;
+    }
+
+    if (result == 770)
+    {
+        if (! isFull())
+        {
+            showUnlockDialog();
+            return;
+        }
+
+        experimentalGenres = ! experimentalGenres;
+        applyGenreVisibility();
         saveViewSettings();
         repaint();
         return;
@@ -2085,14 +2164,12 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
         ? juce::jlimit (-1, juce::jmax (0, genreprofiles::count() - 1),
                         settings.genreProfile)
         : -1;
+    experimentalGenres = full && settings.experimentalGenres != 0;
     fullscreenReference = settings.fullscreenReference != 0;
-    spectrumView.setGenreProfile (genreProfileIndex);
-    meterPanel.setGenreInfo (genreProfileIndex);
+    applyGenreVisibility();
 
     if (showMatch)
         updateMatchSuggestions();
-
-    updateGenresButton();
 
     forceUiScale = false;
     resized();
@@ -2179,6 +2256,8 @@ void LudensScopeEditor::saveViewSettings()
     settings.showMatch = full ? (showMatch ? 1 : 0) : preserved.showMatch;
     settings.uiScalePercent = uiScalePercent;
     settings.genreProfile = full ? genreProfileIndex : preserved.genreProfile;
+    settings.experimentalGenres = full ? (experimentalGenres ? 1 : 0)
+                                       : preserved.experimentalGenres;
     settings.fullscreenReference = fullscreenReference ? 1 : 0;
     settings.matchSource = full ? matchSource : preserved.matchSource;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
@@ -2308,6 +2387,7 @@ void LudensScopeEditor::syncSnapshots()
     snapshotGeneration = processor.snapshotGeneration();
 
     spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+    updateSnapButton();
 }
 
 void LudensScopeEditor::runAutomaticUpdateCheck()
@@ -2757,8 +2837,6 @@ void LudensScopeEditor::applyEdition()
         showNoteGrid = false;
         showMatch = false;
         genreProfileIndex = -1;
-        spectrumView.setGenreProfile (-1);
-        meterPanel.setGenreInfo (-1);
         gainStaging = false;
         levelMatch = false;
         mirror = false;
@@ -2791,42 +2869,86 @@ void LudensScopeEditor::applyEdition()
     syncSnapshots();
     applyReferenceSettings();
 
-    updateGenresButton();
+    applyGenreVisibility();
     resized();
     repaint();
 }
 
-void LudensScopeEditor::updateGenresButton()
+void LudensScopeEditor::applyGenreVisibility()
 {
-    const bool full = isFull();
-    genresButton.setEnabled (full);
-    genresButton.setButtonText (full ? "GENRES" : "GENRES (Unlock)");
-    genresButton.setToggleState (full && genreProfileIndex >= 0,
-                                 juce::dontSendNotification);
+    const bool on = genreFeatureEnabled();
 
-    if (! full)
+    spectrumView.setGenreFeatureEnabled (on);
+    spectrumView.setGenreProfile (on ? genreProfileIndex : -1);
+    meterPanel.setGenreInfo (on ? genreProfileIndex : -1);
+
+    // Genre MATCH is a second consumer of the corridor. Switching the
+    // experimental feature off (or choosing Off) must not leave hints pointing
+    // at a hidden curve.
+    if ((! on || genreProfileIndex < 0) && matchSource == 1)
     {
-        genresButton.setTooltip ("Genre profiles are a PRO feature - press UNLOCK");
+        if (showMatch)
+        {
+            showMatch = false;
+            spectrumView.setShowMatch (false);
+        }
+
+        matchLines.clear();
+        spectrumView.setMatchSuggestions (matchLines, false);
+    }
+}
+
+void LudensScopeEditor::selectSnapshotSlot (int slot)
+{
+    if (! isFull())
+    {
+        showUnlockDialog();
         return;
     }
 
-    if (genreProfileIndex >= 0 && genreProfileIndex < genreprofiles::count())
+    snapshotSlot = juce::jlimit (0, LudensScopeProcessor::snapshotSlots - 1, slot);
+    processor.setSelectedSnapshot (snapshotSlot);
+    spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+    updateSnapButton();
+}
+
+void LudensScopeEditor::cycleSnapshotSlot()
+{
+    if (! isFull())
     {
-        const auto* gp = genreprofiles::all[genreProfileIndex];
-        genresButton.setTooltip ("Genre corridor: " + juce::String (gp != nullptr ? gp->name : "")
-                                 + " - click to choose or hide");
+        showUnlockDialog();
+        return;
     }
-    else
+
+    const int count = juce::jmax (1, LudensScopeProcessor::snapshotSlots);
+    selectSnapshotSlot ((snapshotSlot + 1) % count);
+}
+
+void LudensScopeEditor::updateSnapButton()
+{
+    snapButton.setState (snapshotSlot, snapshotFilled);
+
+    if (! isFull())
     {
-        genresButton.setTooltip ("Genre corridor is hidden - click to choose a genre");
+        snapButton.setTooltip ("Snapshot slots are a PRO feature - press UNLOCK");
+        return;
     }
+
+    const int count = juce::jmax (1, LudensScopeProcessor::snapshotSlots);
+    const auto current = juce::String::charToString ((juce::juce_wchar) ('A' + snapshotSlot));
+    const auto next = juce::String::charToString ((juce::juce_wchar) ('A' + (snapshotSlot + 1) % count));
+
+    snapButton.setTooltip ("Snapshot " + current + " selected - click for " + next
+                           + ". CAPTURE stores the averaged spectrum in " + current + ".");
+    captureButton.setTooltip ("Store the averaged spectrum in snapshot " + current);
 }
 
 void LudensScopeEditor::updateMatchSuggestions()
 {
     matchLines.clear();
 
-    const bool genreMode = matchSource == 1
+    const bool genreMode = genreFeatureEnabled()
+                           && matchSource == 1
                            && genreProfileIndex >= 0
                            && genreProfileIndex < genreprofiles::count();
     const auto* genre = genreMode ? genreprofiles::all[genreProfileIndex] : nullptr;
