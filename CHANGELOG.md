@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.22
+
+- `SNAP` replaces the `MONO` button in the right rail. Each press cycles the
+  snapshot slot A -> B -> C -> D, and the button shows four small A-D
+  indicators: the selected slot is filled, captured slots are tinted.
+- `CAPTURE` still stores the averaged spectrum in the selected slot, and its
+  tooltip now names that slot. The `SNAP A B C D` letters in the spectrum
+  header stay as a direct slot selector.
+- Mono-sum metering no longer has a dedicated button.
+- Everything else is unchanged from 1.3.21: the update banner, the RESET fix
+  that keeps the REF file, and the rest of the 1.3 line.
+
+
 ## 1.3.21
 
 - The startup update banner now joins wrapped release-note lines, so all four
