@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.25
+
+- A project saved with `MIRROR` on now makes the reference audible as soon as
+  the DAW transport rolls, without having to toggle `MIRROR` again after the
+  project opens.
+- Everything else is unchanged from 1.3.24.
+
+
 ## 1.3.24
 
 - The reference strip's `REF-MIX` A/B button is now `STOP`. It stops the

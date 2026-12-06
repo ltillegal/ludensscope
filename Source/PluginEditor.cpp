@@ -2131,6 +2131,11 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     mirror = full && settings.mirror != 0;
     processor.setReferenceMirror (mirror);
 
+    // MIRROR is the automatic transport. A project saved with it on must make
+    // the reference audible as soon as the host rolls, without toggling it.
+    if (mirror)
+        processor.setReferenceAudible (true);
+
     spanIndex = juce::jlimit (0, 5, settings.spanIndex);
     applyRange (juce::jlimit (20.0f, 20000.0f, settings.rangeLow),
                 juce::jlimit (20.0f, 20000.0f, settings.rangeHigh));
