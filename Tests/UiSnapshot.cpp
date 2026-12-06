@@ -779,6 +779,10 @@ int main (int argc, char** argv)
     std::printf ("theme load from settings: %s\n", themeLoaded ? "ok" : "FAIL");
     editor->setSize (1060, 700);
 
+    // The editor restores the persisted active slot. Pin slot A before the
+    // delayed reference load so both A and B are populated deterministically.
+    processor.switchReferenceSlot (0);
+
     juce::Timer::callAfterDelay (7200, [&processor, &referenceFile, &editor]
     {
         processor.switchReferenceSlot (1);
@@ -828,6 +832,88 @@ int main (int argc, char** argv)
 
     const bool slotsOk = slotB && slotABack;
     std::printf ("reference slots: %s\n", slotsOk ? "ok" : "FAIL");
+
+    // Reference transport: REF source must not auto-play, PLAY is play/pause,
+    // STOP keeps the position, and MIRROR is the only automatic mode.
+    ReferenceStrip* transportStrip = nullptr;
+    juce::TextButton* origSource = nullptr;
+    juce::TextButton* refSource = nullptr;
+
+    for (auto* child : editor->getChildren())
+    {
+        if (auto* strip = dynamic_cast<ReferenceStrip*> (child))
+            transportStrip = strip;
+
+        if (auto* button = dynamic_cast<juce::TextButton*> (child))
+        {
+            if (button->getButtonText() == "ORIG") origSource = button;
+            if (button->getButtonText() == "REF")  refSource = button;
+        }
+    }
+
+    bool refNoAutoPlay = false;
+    bool playPauseOk = false;
+    bool stopKeepsPositionOk = false;
+    bool mirrorTransportOk = false;
+
+    if (transportStrip != nullptr && origSource != nullptr && refSource != nullptr)
+    {
+        processor.setReferenceMonitor (false);
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+
+        refSource->onClick();
+        refNoAutoPlay = processor.isReferenceMonitoring()
+                     && ! processor.isReferencePlaying();
+        origSource->onClick();
+
+        processor.setReferencePositionSeconds (0.25);
+        transportStrip->onPlay();
+        const bool firstPlay = processor.isReferencePlaying()
+                            && processor.isReferenceAudible();
+
+        transportStrip->onPlay(); // pause
+        const bool paused = ! processor.isReferencePlaying()
+                         && ! processor.isReferenceAudible();
+        const auto pausedPosition = processor.referencePositionSamples();
+
+        transportStrip->onPlay(); // resume
+        const bool resumed = processor.isReferencePlaying();
+
+        transportStrip->onStop();
+        stopKeepsPositionOk = firstPlay && paused && resumed
+                           && ! processor.isReferencePlaying()
+                           && ! processor.isReferenceAudible()
+                           && processor.referencePositionSamples() == pausedPosition;
+
+        playPauseOk = firstPlay && paused && resumed;
+
+        transportStrip->onMirror();
+        const bool mirrorOn = processor.isReferenceMirror()
+                           && processor.isReferenceAudible()
+                           && ! processor.isReferencePlaying();
+
+        transportStrip->onPlay(); // manual PLAY leaves MIRROR and starts
+        const bool playLeavesMirror = ! processor.isReferenceMirror()
+                                   && processor.isReferencePlaying();
+
+        transportStrip->onStop();
+        mirrorTransportOk = mirrorOn && playLeavesMirror
+                         && ! processor.isReferenceMirror()
+                         && ! processor.isReferencePlaying();
+    }
+
+    processor.setReferenceMonitor (false);
+    processor.setReferencePlaying (false);
+    processor.setReferenceAudible (false);
+    processor.setReferencePositionSeconds (0.0);
+    processor.setReferenceLoop (true); // MIRROR test leaves it off
+
+    std::printf ("reference transport: REF no auto-play %s, PLAY/PAUSE %s, STOP position %s, MIRROR %s\n",
+                 refNoAutoPlay ? "ok" : "FAIL",
+                 playPauseOk ? "ok" : "FAIL",
+                 stopKeepsPositionOk ? "ok" : "FAIL",
+                 mirrorTransportOk ? "ok" : "FAIL");
 
     // ORIG/REF source: with REF monitoring, a silent input must come out as
     // the reference playback and feed the analyser FIFO from it.
@@ -1049,7 +1135,6 @@ int main (int argc, char** argv)
                 st.loopEnd = processor.referenceLoopEndSeconds();
                 st.playing = processor.isReferencePlaying();
                 st.looping = processor.isReferenceLooping();
-                st.audible = processor.isReferenceAudible();
                 st.activeSlot = processor.getActiveReferenceSlot();
 
                 for (int i = 0; i < 4; ++i)
@@ -1697,6 +1782,7 @@ int main (int argc, char** argv)
            && sourceOk
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
+           && refNoAutoPlay && playPauseOk && stopKeepsPositionOk && mirrorTransportOk
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
            && licenceOk && activationOk
            && liteLayoutOk ? 0 : 1;

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.24
+
+- The reference strip's `REF-MIX` A/B button is now `STOP`. It stops the
+  reference player and keeps the position; `PLAY` resumes from there.
+- `PLAY` is a play/pause toggle. Selecting the `REF` source no longer starts
+  playback by itself. `PLAY` is the manual start; only `MIRROR` starts the
+  reference automatically, following the DAW transport.
+- Enabling `MIRROR` clears manual playback and makes the reference audible
+  with the host transport. `PLAY`, `PAUSE` and `STOP` leave `MIRROR`, so the
+  host cannot override a manual pause.
+- Hotkey `A` now stops the reference.
+- Everything else is unchanged from 1.3.23.
+
+
 ## 1.3.23
 
 - The macOS installer now clears older copies before installing. System-level

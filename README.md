@@ -182,7 +182,7 @@ cmake --build --preset dev -j$(nproc)
    window). The averaged curve is drawn in the `REF` button's colour; a
    full-width reference strip at the bottom holds the waveform, the loop
    region (drag the wave to select, drag its edges separately, double-click
-   for the whole file), the playhead, play/`LOOP`/`REF-MIX`/`MATCH`/`MIRROR`,
+   for the whole file), the playhead, `PLAY`/`STOP`/`LOOP`/`MATCH`/`MIRROR`,
    time, name and LUFS. There are **four reference slots A–D** with a switch
    next to the strip; each keeps its own file, curve, LUFS and loop. `ORIG /
    REF` is a separate switch and says what the meters analyse: `ORIG` feeds
@@ -191,7 +191,10 @@ cmake --build --preset dev -j$(nproc)
    reference player. `MATCH` continuously level-matches the reference to the
    mix's integrated LUFS and moves the drawn curve with it, so the shapes line
    up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
-   makes the reference follow the DAW transport. The path, curve, LUFS and
+   makes the reference follow the DAW transport. `PLAY` toggles play/pause;
+   `STOP` stops and keeps the position. Selecting `REF` does not start
+   playback - `PLAY` is the manual start and `MIRROR` is the only automatic
+   one. The path, curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
    if it is missing the curve remains for comparison. A reference is capped at
    10 minutes and at 256 MiB per slot (768 MiB across the four), whichever comes
@@ -209,7 +212,7 @@ cmake --build --preset dev -j$(nproc)
    window/gain, target curve) and the
    reference metadata.
 
-Hotkeys: `A` — REF/MIX, `F` — freeze, `E` — fullscreen FFT, `Esc` — clear the band solo or leave the fullscreen FFT.
+Hotkeys: `A` — STOP reference, `F` — freeze, `E` — fullscreen FFT, `Esc` — clear the band solo or leave the fullscreen FFT.
 Guides: `Shift`/`Alt` + click on a zone toggles band solo; a plain click on
 the graph never filters the host output. Space is not intercepted — it belongs
 to the host transport. The plugin also

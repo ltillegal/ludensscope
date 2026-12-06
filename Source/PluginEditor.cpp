@@ -407,7 +407,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     addAndMakeVisible (referenceStrip);
     referenceStrip.onPlay = [this] { if (! isFull()) { showUnlockDialog(); return; } toggleReferencePlay(); };
     referenceStrip.onLoop = [this] { if (! isFull()) { showUnlockDialog(); return; } toggleReferenceLoop(); };
-    referenceStrip.onAb = [this] { if (! isFull()) { showUnlockDialog(); return; } toggleReferenceAb(); };
+    referenceStrip.onStop = [this] { if (! isFull()) { showUnlockDialog(); return; } stopReference(); };
     referenceStrip.onMatch = [this] { if (! isFull()) { showUnlockDialog(); return; } toggleLevelMatch(); };
     referenceStrip.onMirror = [this] { if (! isFull()) { showUnlockDialog(); return; } toggleMirror(); };
     referenceStrip.onRefFile = [this] { if (! isFull()) { showUnlockDialog(); return; } chooseReferenceFile(); };
@@ -433,8 +433,8 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     styleSourceButton (origButton);
     styleSourceButton (refButton);
-    origButton.setTooltip ("Analyse and play the DAW input");
-    refButton.setTooltip ("Analyse and play the loaded reference file");
+    origButton.setTooltip ("Analyse the DAW input");
+    refButton.setTooltip ("Analyse the loaded reference file - PLAY starts it");
     origButton.setToggleState (true, juce::dontSendNotification);
     origButton.onClick = [this] { selectSource (false); };
     refButton.onClick = [this] { selectSource (true); };
@@ -991,7 +991,6 @@ void LudensScopeEditor::timerCallback()
     stripState.loopEnd = processor.referenceLoopEndSeconds();
     stripState.playing = processor.isReferencePlaying();
     stripState.looping = processor.isReferenceLooping();
-    stripState.audible = processor.isReferenceAudible();
     stripState.match = levelMatch;
     stripState.mirror = mirror;
     stripState.activeSlot = processor.getActiveReferenceSlot();
@@ -1983,14 +1982,29 @@ void LudensScopeEditor::selectSource (bool reference)
     origButton.setToggleState (! reference, juce::dontSendNotification);
     refButton.setToggleState (reference, juce::dontSendNotification);
 
-    if (reference && processor.hasReferenceAudio())
-        processor.setReferencePlaying (true);
+    // Selecting REF only changes what the meters analyse. It must not start
+    // the reference player: PLAY is the only manual start, and MIRROR is the
+    // only mode that follows the DAW transport automatically.
+    if (! reference)
+    {
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+    }
 }
 
 void LudensScopeEditor::toggleReferencePlay()
 {
     if (! processor.hasReferenceAudio())
         return;
+
+    // PLAY/PAUSE takes manual control. Leaving MIRROR on would make the host
+    // transport override the pause immediately.
+    if (mirror)
+    {
+        mirror = false;
+        processor.setReferenceMirror (false);
+        saveViewSettings();
+    }
 
     const bool shouldPlay = ! processor.isReferencePlaying();
 
@@ -2012,25 +2026,19 @@ void LudensScopeEditor::toggleReferenceLoop()
     processor.setReferenceLoop (! processor.isReferenceLooping());
 }
 
-void LudensScopeEditor::toggleReferenceAb()
+void LudensScopeEditor::stopReference()
 {
-    if (! processor.hasReferenceAudio())
-        return;
-
-    const bool toReference = ! processor.isReferenceAudible();
-
-    if (toReference)
+    // STOP also leaves MIRROR: otherwise the host transport would start the
+    // reference again on the next block and STOP would look broken.
+    if (mirror)
     {
-        if (levelMatch)
-            updateReferenceGain();
-        else
-            processor.setReferenceGainDb (0.0f);
-
-        if (! processor.isReferencePlaying())
-            processor.setReferencePlaying (true);
+        mirror = false;
+        processor.setReferenceMirror (false);
+        saveViewSettings();
     }
 
-    processor.setReferenceAudible (toReference);
+    processor.setReferencePlaying (false);
+    processor.setReferenceAudible (false);
 }
 
 void LudensScopeEditor::applyUiScalePercent (int percent)
@@ -2933,7 +2941,19 @@ void LudensScopeEditor::toggleMirror()
     processor.setReferenceMirror (mirror);
 
     if (mirror)
+    {
+        // MIRROR is the one automatic transport: the reference follows the
+        // DAW playhead. Clear manual playback so the host is the only clock,
+        // and make the reference audible when the host rolls.
         processor.setReferenceLoop (false);
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (true);
+    }
+    else
+    {
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+    }
 
     saveViewSettings();
 }
@@ -3311,7 +3331,7 @@ bool LudensScopeEditor::keyPressed (const juce::KeyPress& key)
                 return true;
             }
 
-            toggleReferenceAb();
+            stopReference();
             return true;
 
         case 'f':

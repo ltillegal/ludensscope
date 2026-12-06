@@ -77,8 +77,9 @@ public:
     void setReferenceMonitor (bool shouldMonitor) noexcept
     {
         referenceMonitor.store (shouldMonitor);
-        referencePlaying.store (shouldMonitor);
 
+        // Selecting REF changes what the meters analyse; it does not start
+        // the player. PLAY/PAUSE is manual, MIRROR follows the host transport.
         if (! shouldMonitor)
             referenceAudible.store (false);
     }
