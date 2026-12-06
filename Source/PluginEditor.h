@@ -44,6 +44,22 @@ private:
     std::array<bool, 4> filled { false, false, false, false };
 };
 
+// Snapshot slot selector: one compact rail button that cycles A -> B -> C -> D.
+// The four small pills show both the selected slot and which slots already
+// hold a capture, so the SNAP letters in the spectrum header stay optional.
+class SnapButton : public juce::Button
+{
+public:
+    SnapButton() : juce::Button ("snap") {}
+
+    void setState (int activeSlot, const std::array<bool, 4>& slotFilled);
+    void paintButton (juce::Graphics&, bool isMouseOver, bool isMouseDown) override;
+
+private:
+    int active = 0;
+    std::array<bool, 4> filled { false, false, false, false };
+};
+
 class DonateButton : public juce::Button
 {
 public:
@@ -167,6 +183,9 @@ private:
     void applyTheme();
     void applyGainStaging();
     void updateMatchSuggestions();
+    void selectSnapshotSlot (int slot);
+    void cycleSnapshotSlot();
+    void updateSnapButton();
     static juce::Array<juce::Component::SafePointer<LudensScopeEditor>>& openEditors();
     void checkForUpdates();
     void runAutomaticUpdateCheck();
@@ -222,7 +241,7 @@ private:
     juce::Rectangle<int> railBounds;
     float uiScale = 1.0f;
     juce::TextButton captureButton { "CAPTURE" };
-    juce::TextButton monoButton { "MONO" };
+    SnapButton snapButton;
     juce::TextButton spanButton { "SPAN 10" };
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
@@ -294,8 +313,6 @@ private:
     juce::String targetCurveName;
     bool levelMatch = true;
     bool mirror = false;
-
-    bool monoActive = false;
 
     float rangeLow = 20.0f;
     float rangeHigh = 20000.0f;

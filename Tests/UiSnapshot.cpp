@@ -962,6 +962,27 @@ int main (int argc, char** argv)
 
     std::printf ("VU layout: %s\n", vuLayoutOk ? "ok" : "FAIL");
 
+    // SNAP replaces MONO: one rail button cycles A -> B -> C -> D and keeps the
+    // processor's selected snapshot in step. Four clicks must return to A.
+    SnapButton* snapButton = nullptr;
+
+    for (auto* child : editor->getChildren())
+        if (auto* snap = dynamic_cast<SnapButton*> (child))
+            snapButton = snap;
+
+    const int snapBefore = processor.selectedSnapshot();
+    bool snapCycleOk = snapButton != nullptr;
+
+    for (int i = 0; snapButton != nullptr && i < 4; ++i)
+    {
+        snapButton->onClick();
+        const int expected = (snapBefore + i + 1) % LudensScopeProcessor::snapshotSlots;
+        snapCycleOk = snapCycleOk && processor.selectedSnapshot() == expected;
+    }
+
+    processor.setSelectedSnapshot (snapBefore);
+    std::printf ("SNAP cycle A-D: %s\n", snapCycleOk ? "ok" : "FAIL");
+
     // Exercise the reference curve so the snapshot also covers that path.
     if (auto* ludens = dynamic_cast<LudensScopeEditor*> (editor.get()))
     {
@@ -1676,6 +1697,7 @@ int main (int argc, char** argv)
            && sourceOk
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
-           && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && licenceOk && activationOk
+           && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
+           && licenceOk && activationOk
            && liteLayoutOk ? 0 : 1;
 }

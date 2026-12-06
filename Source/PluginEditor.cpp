@@ -229,6 +229,91 @@ void ReferenceSlotSwitch::mouseDown (const juce::MouseEvent& e)
         onSelect (slot);
 }
 
+namespace
+{
+juce::Colour snapshotSlotColour (int slot) noexcept
+{
+    switch (slot)
+    {
+        case 0:  return theme::cold;
+        case 1:  return theme::accent2;
+        case 2:  return theme::hot;
+        default: return theme::accent;
+    }
+}
+}
+
+void SnapButton::setState (int activeSlot, const std::array<bool, 4>& slotFilled)
+{
+    const int nextActive = juce::jlimit (0, 3, activeSlot);
+
+    if (nextActive == active && slotFilled == filled)
+        return;
+
+    active = nextActive;
+    filled = slotFilled;
+    repaint();
+}
+
+void SnapButton::paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown)
+{
+    const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+    const float corner = juce::jmin (bounds.getHeight() * 0.23f, 8.0f);
+    const float scale = juce::jlimit (0.75f, 1.5f, bounds.getHeight() / 40.0f);
+
+    auto fill = isMouseDown ? theme::panelTop
+                            : (isMouseOver ? theme::panel.brighter (0.04f) : theme::panel);
+
+    g.setColour (fill);
+    g.fillRoundedRectangle (bounds, corner);
+    g.setColour (theme::panelLine.brighter (0.10f));
+    g.drawRoundedRectangle (bounds, corner, 1.0f);
+
+    auto content = bounds.reduced (4.0f * scale, 2.5f * scale);
+    auto labelRow = content.removeFromTop (juce::jmax (11.0f * scale,
+                                                       content.getHeight() * 0.46f));
+
+    g.setFont (theme::labelFont (9.0f * scale));
+    g.setColour (theme::text);
+    g.drawText ("SNAP", labelRow, juce::Justification::centred);
+
+    const float dotHeight = juce::jmin (content.getHeight(), 13.0f * scale);
+    const auto dotRow = content.withSizeKeepingCentre (content.getWidth(), dotHeight);
+    const float gap = juce::jmax (1.0f, 2.0f * scale);
+    const float segmentWidth = (dotRow.getWidth() - gap * 3.0f) * 0.25f;
+
+    for (int i = 0; i < 4; ++i)
+    {
+        auto segment = dotRow.withWidth (segmentWidth)
+                             .translated (i * (segmentWidth + gap), 0.0f);
+        const auto colour = snapshotSlotColour (i);
+        const bool selected = i == active;
+        const bool present = filled[(size_t) i];
+
+        if (selected)
+        {
+            g.setColour (colour.withAlpha (0.16f));
+            g.fillRoundedRectangle (segment.expanded (1.0f, 1.0f), 3.0f * scale);
+            g.setColour (colour);
+            g.fillRoundedRectangle (segment, 3.0f * scale);
+        }
+        else
+        {
+            g.setColour (present ? colour.withAlpha (0.16f) : theme::panelTop.withAlpha (0.60f));
+            g.fillRoundedRectangle (segment, 3.0f * scale);
+            g.setColour (present ? colour.withAlpha (0.70f)
+                                 : theme::panelLine.brighter (0.15f));
+            g.drawRoundedRectangle (segment.reduced (0.5f), 3.0f * scale, 1.0f);
+        }
+
+        g.setFont (theme::labelFont (juce::jlimit (7.0f, 9.2f, 8.0f * scale)));
+        g.setColour (selected ? theme::bg
+                              : (present ? colour : theme::textDim));
+        g.drawText (juce::String::charToString ((juce::juce_wchar) ('A' + i)),
+                    segment, juce::Justification::centred);
+    }
+}
+
 void DonateButton::paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown)
 {
     const auto bounds = getLocalBounds().toFloat();
@@ -375,13 +460,8 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     captureButton.onClick = [this] { if (! isFull()) { showUnlockDialog(); return; } captureReference(); };
     addAndMakeVisible (captureButton);
 
-    monoButton.setClickingTogglesState (true);
-    monoButton.setColour (juce::TextButton::buttonColourId, theme::panel);
-    monoButton.setColour (juce::TextButton::buttonOnColourId, theme::accent);
-    monoButton.setColour (juce::TextButton::textColourOffId, theme::text);
-    monoButton.setColour (juce::TextButton::textColourOnId, theme::bg);
-    monoButton.onClick = [this] { monoActive = monoButton.getToggleState(); };
-    addAndMakeVisible (monoButton);
+    snapButton.onClick = [this] { cycleSnapshotSlot(); };
+    addAndMakeVisible (snapButton);
 
     spanButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     spanButton.setColour (juce::TextButton::textColourOffId, theme::text);
@@ -428,7 +508,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
    #endif
     guidesButton.setTooltip ("Placement guides; Shift/Alt-click a zone to solo that band");
     spanButton.setTooltip ("Frequency span in octaves (wheel over the spectrum zooms)");
-    monoButton.setTooltip ("Meters and scopes use the mono sum; the spectrum is always the mono sum");
+    snapButton.setTooltip ("Snapshot slot A - click to cycle A/B/C/D; CAPTURE stores in the selected slot");
     captureButton.setTooltip ("Store the averaged spectrum in the selected snapshot slot");
     freezeButton.setTooltip ("Freeze the spectrum, waterfall and meters");
     resetButton.setTooltip ("Reset meters, peaks and the selected snapshot; the reference stays loaded");
@@ -449,15 +529,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     spectrumView.onSnapshotSelect = [this] (int slot)
     {
-        if (! isFull())
-        {
-            showUnlockDialog();
-            return;
-        }
-
-        snapshotSlot = juce::jlimit (0, LudensScopeProcessor::snapshotSlots - 1, slot);
-        processor.setSelectedSnapshot (snapshotSlot);
-        spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+        selectSnapshotSlot (slot);
     };
 
     // Our own state file is authoritative in the kiosk session.
@@ -677,7 +749,7 @@ void LudensScopeEditor::resized()
         const int available = juce::jmax (0, rail.getHeight() - reclaimedHeight);
 
         juce::Component* const buttons[] = {
-            &fftButton, &guidesButton, &spanButton, &fullButton, &monoButton,
+            &fftButton, &guidesButton, &spanButton, &fullButton, &snapButton,
             &captureButton, &freezeButton, &undoButton, &resetButton, &donateButton
         };
 
@@ -865,16 +937,6 @@ void LudensScopeEditor::timerCallback()
 
     const int numRead = processor.readSamples (readLeft.data(), readRight.data(), readChunk);
     const bool audioActive = numRead > 0;
-
-    // Mono check: sum the input for the analyzers without touching the DAW signal.
-    if (numRead > 0 && monoActive)
-    {
-        for (int i = 0; i < numRead; ++i)
-        {
-            const float mono = 0.5f * (readLeft[(size_t) i] + readRight[(size_t) i]);
-            readLeft[(size_t) i] = readRight[(size_t) i] = mono;
-        }
-    }
 
     float blockTruePeak = 0.0f;
     float blockSamplePeak = 0.0f;
@@ -2224,6 +2286,51 @@ void LudensScopeEditor::captureReference()
     syncSnapshots();
 }
 
+void LudensScopeEditor::selectSnapshotSlot (int slot)
+{
+    if (! isFull())
+    {
+        showUnlockDialog();
+        return;
+    }
+
+    snapshotSlot = juce::jlimit (0, LudensScopeProcessor::snapshotSlots - 1, slot);
+    processor.setSelectedSnapshot (snapshotSlot);
+    spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+    updateSnapButton();
+}
+
+void LudensScopeEditor::cycleSnapshotSlot()
+{
+    if (! isFull())
+    {
+        showUnlockDialog();
+        return;
+    }
+
+    const int count = juce::jmax (1, LudensScopeProcessor::snapshotSlots);
+    selectSnapshotSlot ((snapshotSlot + 1) % count);
+}
+
+void LudensScopeEditor::updateSnapButton()
+{
+    snapButton.setState (snapshotSlot, snapshotFilled);
+
+    if (! isFull())
+    {
+        snapButton.setTooltip ("Snapshot slots are a PRO feature - press UNLOCK");
+        return;
+    }
+
+    const int count = juce::jmax (1, LudensScopeProcessor::snapshotSlots);
+    const auto current = juce::String::charToString ((juce::juce_wchar) ('A' + snapshotSlot));
+    const auto next = juce::String::charToString ((juce::juce_wchar) ('A' + (snapshotSlot + 1) % count));
+
+    snapButton.setTooltip ("Snapshot " + current + " selected - click for " + next
+                           + ". CAPTURE stores the averaged spectrum in " + current + ".");
+    captureButton.setTooltip ("Store the averaged spectrum in snapshot " + current);
+}
+
 void LudensScopeEditor::syncSnapshots()
 {
     for (int slot = 0; slot < LudensScopeProcessor::snapshotSlots; ++slot)
@@ -2241,6 +2348,7 @@ void LudensScopeEditor::syncSnapshots()
     snapshotGeneration = processor.snapshotGeneration();
 
     spectrumView.setSnapshots (snapshots, snapshotFilled, snapshotSlot);
+    updateSnapButton();
 }
 
 void LudensScopeEditor::runAutomaticUpdateCheck()
