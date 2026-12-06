@@ -139,12 +139,13 @@ cmake --build --preset dev -j$(nproc)
    the window with the spectrum; in PRO the reference strip stays at the bottom,
    and `OPTIONS → Display → Reference in fullscreen` turns that off.
 
-   The `GENRES` button in the right rail opens the genre menu (`Off` plus the
-   profiles; the six metal profiles live under `METAL`). Selecting a profile
-   draws the amber genre corridor (median and p10-p90, 25 Hz - 20 kHz); `Off`
-   hides it again. In Lite the button is disabled and reads `GENRES (Unlock)`.
-   With a reference loaded, a small legend in the plot's top-right corner names
-   LIVE / GENRE / REF.
+   The `GENRES` chip in the spectrum header opens the genre menu (`Off` plus
+   the profiles; the six metal profiles live under `METAL`). It is opt-in:
+   `OPTIONS → Experimental → Genres`. Selecting a profile draws the amber genre
+   corridor (median and p10-p90, 25 Hz - 20 kHz); `Off` hides it again. In Lite
+   the chip is hidden - the genre corridor is a PRO feature. With a reference
+   loaded, a small legend in the plot's top-right corner names LIVE / GENRE /
+   REF. The `SNAP` button in the right rail cycles the snapshot slots A-D.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -180,8 +181,8 @@ cmake --build --preset dev -j$(nproc)
    runs at, the newest audio at the right edge, and a zero-crossing nudge at the
    start so the waveform does not crawl. Mouse wheel over the scope changes the
    time window, Shift+wheel the vertical gain, double-click resets.
-6. FFT snapshots: click the `A`–`D` letter in the spectrum header to select a
-   slot; `CAPTURE` stores the averaged spectrum in it. Filled slots are drawn as
+6. FFT snapshots: press `SNAP` in the right rail to cycle the slots A-D;
+   `CAPTURE` stores the averaged spectrum in the selected slot. Filled slots are drawn as
    coloured dashed lines; the inspector shows the level and the delta to the
    selected slot.
 
@@ -190,7 +191,7 @@ cmake --build --preset dev -j$(nproc)
    p10-p90 band; a full-width reference strip at the bottom holds the
    waveform, the loop
    region (drag the wave to select, drag its edges separately, double-click
-   for the whole file), the playhead, play/`LOOP`/`REF-MIX`/`MATCH`/`MIRROR`,
+   for the whole file), the playhead, `PLAY`/`STOP`/`LOOP`/`MATCH`/`MIRROR`,
    time, name and LUFS. There are **four reference slots A–D** with a switch
    next to the strip; each keeps its own file, curve, LUFS and loop. `ORIG /
    REF` is a separate switch and says what the meters analyse: `ORIG` feeds
@@ -199,7 +200,10 @@ cmake --build --preset dev -j$(nproc)
    reference player. `MATCH` continuously level-matches the reference to the
    mix's integrated LUFS and moves the drawn curve with it, so the shapes line
    up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
-   makes the reference follow the DAW transport. The path, curve, LUFS and
+   makes the reference follow the DAW transport. `PLAY` toggles play/pause;
+   `STOP` stops and keeps the position. Selecting `REF` does not start
+   playback - `PLAY` is the manual start and `MIRROR` is the only automatic
+   one; `PLAY`, `PAUSE` and `STOP` leave `MIRROR`. The path, curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
    if it is missing the curve remains for comparison. A reference is capped at
    10 minutes and at 256 MiB per slot (768 MiB across the four), whichever comes
@@ -217,7 +221,7 @@ cmake --build --preset dev -j$(nproc)
    window/gain, target curve) and the
    reference metadata.
 
-Hotkeys: `A` — REF/MIX, `F` — freeze, `E` — fullscreen FFT, `Esc` — clear the band solo or leave the fullscreen FFT.
+Hotkeys: `A` — STOP reference, `F` — freeze, `E` — fullscreen FFT, `Esc` — clear the band solo or leave the fullscreen FFT.
 Guides: `Shift`/`Alt` + click on a zone toggles band solo; a plain click on
 the graph never filters the host output. Space is not intercepted — it belongs
 to the host transport. The plugin also

@@ -19,7 +19,7 @@ public:
     {
         std::vector<float> waveform; // min/max pairs
         double duration = 0.0, position = 0.0, loopStart = 0.0, loopEnd = 0.0;
-        bool playing = false, looping = false, audible = false;
+        bool playing = false, looping = false;
         bool match = false, mirror = false;
         int activeSlot = 0;
         std::array<bool, 4> filled { false, false, false, false };
@@ -69,7 +69,7 @@ public:
 
     float getUiScale() const noexcept { return uiScale; }
 
-    std::function<void()> onPlay, onLoop, onAb, onMatch, onMirror, onRefFile;
+    std::function<void()> onPlay, onLoop, onStop, onMatch, onMirror, onRefFile;
     std::function<void (double)> onSeek;
     std::function<void (double, double)> onLoopRange;
 
@@ -93,7 +93,6 @@ private:
             && a.loopEnd == b.loopEnd
             && a.playing == b.playing
             && a.looping == b.looping
-            && a.audible == b.audible
             && a.match == b.match
             && a.mirror == b.mirror
             && a.activeSlot == b.activeSlot
@@ -129,7 +128,7 @@ private:
     State state;
     bool locked = false;
     float uiScale = 1.0f;
-    juce::Rectangle<float> waveArea, playArea, loopArea, abArea, matchArea, mirrorArea;
+    juce::Rectangle<float> waveArea, playArea, loopArea, stopArea, matchArea, mirrorArea;
     juce::Rectangle<float> refFileArea, nameArea;
 
     bool draggingLoop = false, draggingStart = false, draggingEnd = false;
@@ -153,9 +152,9 @@ inline void ReferenceStrip::resized()
 
     playArea = row.removeFromLeft (btnW);
     row.removeFromLeft (gap);
-    loopArea = row.removeFromLeft (btnW);
+    stopArea = row.removeFromLeft (btnW);
     row.removeFromLeft (gap);
-    abArea = row.removeFromLeft (btnW);
+    loopArea = row.removeFromLeft (btnW);
     row.removeFromLeft (gap);
     matchArea = row.removeFromLeft (btnW);
     row.removeFromLeft (gap);
@@ -327,7 +326,12 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
     };
 
     pill (loopArea, state.looping, "LOOP");
-    pill (abArea, state.audible, state.audible ? "REF" : "MIX");
+    pill (stopArea, false, "STOP");
+    // STOP is an action, not a toggle: keep its label readable instead of
+    // drawing it in the same dim colour as the unlit LOOP/MATCH/MIRROR pills.
+    g.setFont (theme::detailFont (8.5f, uiScale));
+    g.setColour (theme::text);
+    g.drawText ("STOP", stopArea, juce::Justification::centred);
     pill (matchArea, state.match, "MATCH");
     pill (mirrorArea, state.mirror, "MIRROR");
 
@@ -389,7 +393,7 @@ inline void ReferenceStrip::mouseDown (const juce::MouseEvent& e)
     if (refFileArea.contains (p)) { if (onRefFile) onRefFile(); return; }
     if (playArea.contains (p))    { if (onPlay) onPlay(); return; }
     if (loopArea.contains (p))    { if (onLoop) onLoop(); return; }
-    if (abArea.contains (p))      { if (onAb) onAb(); return; }
+    if (stopArea.contains (p))    { if (onStop) onStop(); return; }
     if (matchArea.contains (p))   { if (onMatch) onMatch(); return; }
     if (mirrorArea.contains (p))  { if (onMirror) onMirror(); return; }
 
@@ -465,11 +469,11 @@ inline void ReferenceStrip::mouseMove (const juce::MouseEvent& e)
     if (refFileArea.contains (p))
         setHand ("Load a reference file");
     else if (playArea.contains (p))
-        setHand ("Play or pause the reference");
+        setHand ("Play or pause the reference; STOP keeps the position");
     else if (loopArea.contains (p))
         setHand ("Loop the reference");
-    else if (abArea.contains (p))
-        setHand ("Hear the reference or the mix");
+    else if (stopArea.contains (p))
+        setHand ("Stop the reference; PLAY resumes from the same position");
     else if (matchArea.contains (p))
         setHand ("Level-match the reference");
     else if (mirrorArea.contains (p))

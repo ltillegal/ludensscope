@@ -105,6 +105,18 @@ public:
             updateBanner.reset();
         }
     }
+
+    // Force the opt-in genre UI for the screenshot, independently of the
+    // persisted UI state that a previous test run may have left behind.
+    void setExperimentalGenresForTesting (bool enabled)
+    {
+        experimentalGenres = enabled;
+
+        if (enabled && genreProfileIndex < 0)
+            genreProfileIndex = 0;
+
+        applyGenreVisibility();
+    }
    #endif
 
     // User-facing scale change: grows the window when the requested scale does
@@ -160,7 +172,7 @@ private:
     void selectSource (bool reference);
     void toggleReferencePlay();
     void toggleReferenceLoop();
-    void toggleReferenceAb();
+    void stopReference();
     void updateReferenceGain();
     void showFftMenu();
     bool isFull() const { return LudensScopeLicence::isUnlocked(); }

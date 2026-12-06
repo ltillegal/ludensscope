@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0
+
+- Startup update banner with the new version, up to four release-note
+  highlights and a direct installer link for the current OS. `Later` dismisses
+  it for that version.
+- Update notes join wrapped Markdown lines; Linux updates pick the exact
+  `linux.deb` / `linux-arm64.deb` asset.
+- `GENRES` moved to a chip in the spectrum header and is opt-in under
+  `OPTIONS -> Experimental -> Genres`. `SNAP` replaced the rail `GENRES`
+  button and cycles snapshot slots A-D with per-slot indicators.
+- Reference transport: `PLAY` is play/pause, `STOP` keeps the position,
+  selecting `REF` does not auto-play, and `MIRROR` is the only automatic
+  transport (it follows the DAW playhead). Hotkey `A` stops the reference.
+- The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
+  before installing; the plugin version is visible in the header.
+- `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
+  loaded reference. Project state is v21.
+
 ## 1.3.11
 
 - The tooltip over the spectrum no longer grows on every mouse move. The stereo
