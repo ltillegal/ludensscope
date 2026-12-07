@@ -17,6 +17,8 @@
   follows the DAW playhead). `LOOP` selects a region; with no region the whole
   file loops, and leaving `LOOP` clears the region. Hotkey `A` stops the
   reference.
+- `RESET` clears the loaded reference and its active slot in `REF` mode; in
+  `ORIG` it keeps the reference. The cleared state is persisted.
 - The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
