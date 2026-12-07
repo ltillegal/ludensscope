@@ -224,6 +224,7 @@ public:
         int vuInputSmoothing = 80;
         int showMatch = 0;
         int uiScalePercent = 0;
+        int fullscreenReference = 1; // keep the reference strip in fullscreen FFT
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

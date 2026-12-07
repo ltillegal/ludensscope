@@ -1166,6 +1166,35 @@ int main (int argc, char** argv)
                      image.getWidth(), image.getHeight());
     }
 
+    // REF selected but stopped: the strip must show the explicit "REF READY"
+    // hint instead of looking like the analysis already switched.
+    if (scopeEditor != nullptr)
+    {
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+        processor.setReferenceMonitor (true);
+        processor.setReferencePositionSeconds (0.5);
+        scopeEditor->timerCallback();
+
+        const auto refReadyImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        const auto refReadyFile = juce::File::getCurrentWorkingDirectory()
+                                      .getChildFile ("docs/ui-preview-ref-ready.png");
+        refReadyFile.deleteFile();
+
+        if (auto refReadyStream = std::unique_ptr<juce::FileOutputStream> (refReadyFile.createOutputStream()))
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream (refReadyImage, *refReadyStream);
+            std::printf ("wrote %s (%dx%d)\n", refReadyFile.getFullPathName().toRawUTF8(),
+                         refReadyImage.getWidth(), refReadyImage.getHeight());
+        }
+
+        processor.setReferenceMonitor (false);
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+        scopeEditor->timerCallback();
+    }
+
     // QA: render the two enlarged UI scales to catch layout overflow.
     if (scopeEditor != nullptr)
     {
@@ -1497,6 +1526,7 @@ int main (int argc, char** argv)
     testView.vuInputSmoothing = 150;
     testView.showMatch = 1;
     testView.uiScalePercent = 125;
+    testView.fullscreenReference = 0;
     testView.spanIndex = 2;
     testView.rangeLow = 50.0f;
     testView.rangeHigh = 5000.0f;
@@ -1541,6 +1571,7 @@ int main (int argc, char** argv)
         && restoredView.vuInputSmoothing == 150
         && restoredView.showMatch == 1
         && restoredView.uiScalePercent == 125
+        && restoredView.fullscreenReference == 0
         && restoredView.spanIndex == 2
         && std::abs (restoredView.rangeLow - 50.0f) < 1.0f
         && std::abs (restoredView.rangeHigh - 5000.0f) < 1.0f

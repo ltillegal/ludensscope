@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.26
+
+- Selecting `REF` now shows an explicit `REF READY - PRESS PLAY` badge while
+  the reference player is stopped (or `MIRROR - START DAW` in MIRROR). The
+  meters stay on the dry signal until the reference actually runs; the UI no
+  longer implies that the source switch alone re-routes analysis.
+- `OPTIONS -> Display -> Reference in fullscreen` is now saved in the project
+  (state v19). Older projects load with the previous default, `on`.
+- A stale MATCH reference gain is cleared when the active reference slot is
+  empty, invalid or has no cached audio.
+- Auto UI scale uses the same 1060x660 base as the resize limits and the
+  explicit scale presets.
+- Updated the stale REF-monitor comment in the processor.
+- Everything else is unchanged from 1.3.25.
+
+
 ## 1.3.25
 
 - A project saved with `MIRROR` on now makes the reference audible as soon as

@@ -136,7 +136,8 @@ cmake --build --preset dev -j$(nproc)
    the full mix); repeat to turn it off. Each set is a contiguous 20 Hz -
    20 kHz partition, so a solo always selects one range. `FULL` (or `E`) fills
    the window with the spectrum; in PRO the reference strip stays at the bottom,
-   and `OPTIONS → Display → Reference in fullscreen` turns that off.
+   and `OPTIONS → Display → Reference in fullscreen` turns that off;
+   the setting is saved with the project.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function
@@ -194,7 +195,9 @@ cmake --build --preset dev -j$(nproc)
    makes the reference follow the DAW transport. `PLAY` toggles play/pause;
    `STOP` stops and keeps the position. Selecting `REF` does not start
    playback - `PLAY` is the manual start and `MIRROR` is the only automatic
-   one. The path, curve, LUFS and
+   one. Until the reference runs, the strip shows `REF READY - PRESS PLAY`
+   (or `MIRROR - START DAW`) and the meters stay on the dry signal. The path,
+   curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
    if it is missing the curve remains for comparison. A reference is capped at
    10 minutes and at 256 MiB per slot (768 MiB across the four), whichever comes

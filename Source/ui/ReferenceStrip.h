@@ -20,7 +20,7 @@ public:
         std::vector<float> waveform; // min/max pairs
         double duration = 0.0, position = 0.0, loopStart = 0.0, loopEnd = 0.0;
         bool playing = false, looping = false;
-        bool match = false, mirror = false;
+        bool match = false, mirror = false, referenceSource = false;
         int activeSlot = 0;
         std::array<bool, 4> filled { false, false, false, false };
         juce::String name;
@@ -95,6 +95,7 @@ private:
             && a.looping == b.looping
             && a.match == b.match
             && a.mirror == b.mirror
+            && a.referenceSource == b.referenceSource
             && a.activeSlot == b.activeSlot
             && a.filled == b.filled
             && a.name == b.name
@@ -278,6 +279,27 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
         g.setColour (theme::accent2);
         g.drawVerticalLine ((int) playX, waveArea.getY(), waveArea.getBottom());
 
+        // The REF source is selected, but the player is stopped: the meters are
+        // still on the dry input. Say so instead of leaving a lit REF button
+        // with no visible change.
+        if (state.referenceSource && ! state.playing && state.duration > 0.0)
+        {
+            const float s = uiScale;
+            const juce::String hint = state.mirror ? "MIRROR - START DAW"
+                                                   : "REF READY - PRESS PLAY";
+            const auto hintArea = juce::Rectangle<float> (
+                waveArea.getX() + 8.0f * s, waveArea.getY() + 8.0f * s,
+                165.0f * s, 18.0f * s);
+
+            g.setColour (theme::bg.withAlpha (0.82f));
+            g.fillRoundedRectangle (hintArea, 4.0f * s);
+            g.setColour (theme::accent2.withAlpha (0.85f));
+            g.drawRoundedRectangle (hintArea.reduced (0.5f), 4.0f * s, 1.0f);
+            g.setFont (theme::labelFont (8.0f * s));
+            g.setColour (theme::accent2);
+            g.drawText (hint, hintArea.reduced (6.0f * s, 0.0f),
+                        juce::Justification::centredLeft);
+        }
     }
     else
     {
