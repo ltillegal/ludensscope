@@ -185,19 +185,23 @@ cmake --build --preset dev -j$(nproc)
    region (drag the wave to select, drag its edges separately, double-click
    for the whole file), the playhead, `PLAY`/`STOP`/`LOOP`/`MATCH`/`MIRROR`,
    time, name and LUFS. There are **four reference slots A–D** with a switch
-   next to the strip; each keeps its own file, curve, LUFS and loop. `ORIG /
-   REF` is a separate switch and says what the meters analyse: `ORIG` feeds
-   the sound and every indicator from the DAW, `REF` feeds them (spectrum,
-   LUFS, true peak, VU, oscilloscope, waterfall, correlation) from the
-   reference player. `MATCH` continuously level-matches the reference to the
+   next to the strip; each keeps its own file, curve, LUFS and loop. `PLAY`
+   runs continuously until `STOP`: at the end it wraps to the beginning, or
+   to the selected loop region. `ORIG / REF` is a separate switch and says
+   what is heard and analysed: `ORIG` feeds the sound and every indicator from
+   the DAW, `REF` from the reference player. Switching to ORIG mutes the
+   reference but does not stop its transport; switching back to REF makes it
+   audible again. `MATCH` continuously level-matches the reference to the
    mix's integrated LUFS and moves the drawn curve with it, so the shapes line
    up; with `MATCH` off the curve sits at the reference's own level. `MIRROR`
    makes the reference follow the DAW transport. `PLAY` toggles play/pause;
    `STOP` stops and keeps the position. Selecting `REF` does not start
    playback - `PLAY` is the manual start and `MIRROR` is the only automatic
    one. Until the reference runs, the strip shows `REF READY - PRESS PLAY`
-   (or `MIRROR - START DAW`) and the meters stay on the dry signal. The path,
-   curve, LUFS and
+   (or `MIRROR - START DAW`) and the meters stay on the dry signal. `LOOP`
+   turns the waveform into a loop-region selector: with a region selected
+   that region loops, with no region the whole file loops; turning `LOOP`
+   off clears the region. The path, curve, LUFS and
    loop are stored in the project; on project open the file is reloaded, and
    if it is missing the curve remains for comparison. A reference is capped at
    10 minutes and at 256 MiB per slot (768 MiB across the four), whichever comes

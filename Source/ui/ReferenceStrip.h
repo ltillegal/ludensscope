@@ -265,7 +265,7 @@ inline void ReferenceStrip::paint (juce::Graphics& g)
         const float loopX = xAtTime (state.loopStart);
         const float loopRight = xAtTime (state.loopEnd);
 
-        if (loopRight > loopX + 1.0f)
+        if (state.looping && loopRight > loopX + 1.0f)
         {
             g.setColour (theme::accent.withAlpha (0.10f));
             g.fillRect (juce::Rectangle<float> (loopX, waveArea.getY(),
@@ -423,6 +423,16 @@ inline void ReferenceStrip::mouseDown (const juce::MouseEvent& e)
     {
         const double t = timeAtX (p.x);
 
+        // A loop region is only selectable while LOOP is on. With LOOP off a
+        // click just seeks; the whole file keeps looping until STOP.
+        if (! state.looping)
+        {
+            if (onSeek)
+                onSeek (t);
+
+            return;
+        }
+
         if (std::abs (p.x - xAtTime (state.loopStart)) <= 5.0f)
         {
             draggingStart = true;
@@ -474,7 +484,8 @@ inline void ReferenceStrip::mouseUp (const juce::MouseEvent&)
 
 inline void ReferenceStrip::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (waveArea.contains (e.position) && state.duration > 0.0 && onLoopRange)
+    if (state.looping && waveArea.contains (e.position)
+        && state.duration > 0.0 && onLoopRange)
         onLoopRange (0.0, state.duration);
 }
 
@@ -503,7 +514,9 @@ inline void ReferenceStrip::mouseMove (const juce::MouseEvent& e)
     else if (waveArea.contains (p) && state.duration > 0.0)
     {
         setMouseCursor (juce::MouseCursor::CrosshairCursor);
-        setTooltip ("Click: seek. Drag: loop range. Double-click: full loop.");
+        setTooltip (state.looping
+                        ? "Click: seek. Drag: loop range. Double-click: full loop."
+                        : "Click: seek. Turn LOOP on to select a loop range.");
     }
     else
     {

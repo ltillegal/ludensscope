@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.27
+
+- Reference playback now runs continuously until `STOP`. At the end of the
+  file it wraps to the start, or to the selected loop region.
+- Switching to `ORIG` only mutes the reference; its transport keeps running.
+  Switching back to `REF` makes it audible again without restarting the file.
+- `LOOP` now selects the loop region. With no region selected the whole file
+  loops; leaving `LOOP` clears the region back to the whole file.
+- `RESET` still keeps the loaded reference, its curve and its slot.
+- Everything else is unchanged from 1.3.26.
+
+
 ## 1.3.26
 
 - Selecting `REF` now shows an explicit `REF READY - PRESS PLAY` badge while
