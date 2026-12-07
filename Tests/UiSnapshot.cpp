@@ -1186,6 +1186,35 @@ int main (int argc, char** argv)
                      image.getWidth(), image.getHeight());
     }
 
+    // REF selected but stopped: the strip must show the explicit "REF READY"
+    // hint instead of looking like the analysis already switched.
+    if (scopeEditor != nullptr)
+    {
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+        processor.setReferenceMonitor (true);
+        processor.setReferencePositionSeconds (0.5);
+        scopeEditor->timerCallback();
+
+        const auto refReadyImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        const auto refReadyFile = juce::File::getCurrentWorkingDirectory()
+                                      .getChildFile ("docs/ui-preview-ref-ready.png");
+        refReadyFile.deleteFile();
+
+        if (auto refReadyStream = std::unique_ptr<juce::FileOutputStream> (refReadyFile.createOutputStream()))
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream (refReadyImage, *refReadyStream);
+            std::printf ("wrote %s (%dx%d)\n", refReadyFile.getFullPathName().toRawUTF8(),
+                         refReadyImage.getWidth(), refReadyImage.getHeight());
+        }
+
+        processor.setReferenceMonitor (false);
+        processor.setReferencePlaying (false);
+        processor.setReferenceAudible (false);
+        scopeEditor->timerCallback();
+    }
+
     // Update banner: test hook, no network. Rendered after the main preview so
     // the normal screenshots stay free of the overlay.
     if (scopeEditor != nullptr)

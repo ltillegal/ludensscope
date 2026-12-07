@@ -648,9 +648,9 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     }
 
 
-    // Reference player / A-B. With REF monitoring the reference mix replaces
-    // the input before analysis, so the analysers and FIFO see the reference;
-    // the UI handles the visible A/B comparison.
+    // Reference player / A-B. REF monitoring makes the reference the analysed
+    // source only while it is actually running (PLAY, or MIRROR + host
+    // transport); with the player stopped the dry input keeps flowing.
     bool mirrorHostPlaying = false;
 
     if (referenceMirror.load (std::memory_order_relaxed))

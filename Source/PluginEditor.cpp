@@ -439,7 +439,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     styleSourceButton (origButton);
     styleSourceButton (refButton);
     origButton.setTooltip ("Analyse the DAW input");
-    refButton.setTooltip ("Analyse the loaded reference file - PLAY starts it");
+    refButton.setTooltip ("REF monitoring - PLAY starts the reference; MIRROR follows the DAW");
     origButton.setToggleState (true, juce::dontSendNotification);
     origButton.onClick = [this] { selectSource (false); };
     refButton.onClick = [this] { selectSource (true); };
@@ -733,7 +733,7 @@ void LudensScopeEditor::resized()
     auto r = getLocalBounds().reduced (14);
 
     const float scaleW = (float) getWidth() / 1060.0f;
-    const float scaleH = (float) getHeight() / 700.0f;
+    const float scaleH = (float) getHeight() / 660.0f;
     const float autoScale = juce::jlimit (0.9f, 1.35f, juce::jmin (scaleW, scaleH));
     const float requestedScale = uiScalePercent > 0 ? (float) uiScalePercent / 100.0f : autoScale;
     uiScale = juce::jlimit (0.75f, 1.5f, requestedScale);
@@ -1019,6 +1019,7 @@ void LudensScopeEditor::timerCallback()
     stripState.looping = processor.isReferenceLooping();
     stripState.match = levelMatch;
     stripState.mirror = mirror;
+    stripState.referenceSource = processor.isReferenceMonitoring();
     stripState.activeSlot = processor.getActiveReferenceSlot();
 
     for (int i = 0; i < 4; ++i)
@@ -2048,9 +2049,9 @@ void LudensScopeEditor::selectSource (bool reference)
     origButton.setToggleState (! reference, juce::dontSendNotification);
     refButton.setToggleState (reference, juce::dontSendNotification);
 
-    // Selecting REF only changes what the meters analyse. It must not start
-    // the reference player: PLAY is the only manual start, and MIRROR is the
-    // only mode that follows the DAW transport automatically.
+    // Selecting REF arms reference monitoring. It must not start the player:
+    // until PLAY (or MIRROR + host transport) runs the reference, the meters
+    // stay on the dry signal and the strip shows REF READY - PRESS PLAY.
     if (! reference)
     {
         processor.setReferencePlaying (false);
@@ -3238,6 +3239,8 @@ void LudensScopeEditor::applyReferenceSettings()
         referencePath.clear();
         spectrumView.setReference (nullptr, false);
         spectrumView.setReferencePlaceholder ("REF EMPTY - USE REF FILE");
+        processor.setReferenceGainDb (0.0f);
+        referenceMatchOffsetDb = 0.0f;
 
         if (showMatch)
             updateMatchSuggestions();
@@ -3248,6 +3251,14 @@ void LudensScopeEditor::applyReferenceSettings()
     spectrumView.setReferencePlaceholder ({});
     referenceDb = reference.curve;
     hasReference = true;
+
+    // A curve can survive without cached audio (missing file, failed reload).
+    // Do not keep a stale MATCH gain from the previous reference.
+    if (! processor.hasReferenceAudio())
+    {
+        processor.setReferenceGainDb (0.0f);
+        referenceMatchOffsetDb = 0.0f;
+    }
 
     const bool band = hasReferenceBand && reference.path == referenceBandPath;
 
