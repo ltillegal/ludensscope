@@ -10,9 +10,13 @@
 - `GENRES` moved to a chip in the spectrum header and is opt-in under
   `OPTIONS -> Experimental -> Genres`. `SNAP` replaced the rail `GENRES`
   button and cycles snapshot slots A-D with per-slot indicators.
-- Reference transport: `PLAY` is play/pause, `STOP` keeps the position,
-  selecting `REF` does not auto-play, and `MIRROR` is the only automatic
-  transport (it follows the DAW playhead). Hotkey `A` stops the reference.
+- Reference transport: `PLAY` is play/pause and runs continuously until
+  `STOP`; `STOP` keeps the position. Switching to `ORIG` mutes the reference
+  but keeps its transport running; `REF` makes it audible again. Selecting
+  `REF` does not auto-play, and `MIRROR` is the only automatic transport (it
+  follows the DAW playhead). `LOOP` selects a region; with no region the whole
+  file loops, and leaving `LOOP` clears the region. Hotkey `A` stops the
+  reference.
 - The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the

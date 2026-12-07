@@ -2052,11 +2052,9 @@ void LudensScopeEditor::selectSource (bool reference)
     // Selecting REF arms reference monitoring. It must not start the player:
     // until PLAY (or MIRROR + host transport) runs the reference, the meters
     // stay on the dry signal and the strip shows REF READY - PRESS PLAY.
-    if (! reference)
-    {
-        processor.setReferencePlaying (false);
-        processor.setReferenceAudible (false);
-    }
+    // Switching to ORIG only mutes the reference; its transport keeps running.
+    if (reference && processor.isReferencePlaying() && processor.hasReferenceAudio())
+        processor.setReferenceAudible (true);
 }
 
 void LudensScopeEditor::toggleReferencePlay()
@@ -2082,7 +2080,10 @@ void LudensScopeEditor::toggleReferencePlay()
         else
             processor.setReferenceGainDb (0.0f);
 
-        processor.setReferenceAudible (true);
+        // ORIG is a monitoring switch: the reference transport can run silently
+        // while the DAW is heard. Only REF (or MIRROR) makes it audible.
+        processor.setReferenceAudible (processor.isReferenceMonitoring()
+                                       && processor.hasReferenceAudio());
     }
 
     processor.setReferencePlaying (shouldPlay);
@@ -2090,7 +2091,17 @@ void LudensScopeEditor::toggleReferencePlay()
 
 void LudensScopeEditor::toggleReferenceLoop()
 {
-    processor.setReferenceLoop (! processor.isReferenceLooping());
+    const bool next = ! processor.isReferenceLooping();
+    processor.setReferenceLoop (next);
+
+    // Leaving LOOP clears the selected region. With no region, the processor
+    // loops the whole file; the playback itself keeps running until STOP.
+    if (! next)
+    {
+        const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0;
+        processor.setReferenceLoopRange (0.0,
+            (double) processor.referenceLengthSamples() / rate);
+    }
 }
 
 void LudensScopeEditor::stopReference()

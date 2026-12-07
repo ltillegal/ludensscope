@@ -865,6 +865,9 @@ int main (int argc, char** argv)
     bool playPauseOk = false;
     bool stopKeepsPositionOk = false;
     bool mirrorTransportOk = false;
+    bool origKeepsPlayingOk = false;
+    bool refRestoresAudibleOk = false;
+    bool loopClearOk = false;
 
     if (transportStrip != nullptr && origSource != nullptr && refSource != nullptr)
     {
@@ -875,12 +878,21 @@ int main (int argc, char** argv)
         refSource->onClick();
         refNoAutoPlay = processor.isReferenceMonitoring()
                      && ! processor.isReferencePlaying();
-        origSource->onClick();
 
         processor.setReferencePositionSeconds (0.25);
         transportStrip->onPlay();
         const bool firstPlay = processor.isReferencePlaying()
                             && processor.isReferenceAudible();
+
+        origSource->onClick(); // ORIG: reference keeps running, DAW is heard
+        origKeepsPlayingOk = processor.isReferencePlaying()
+                          && ! processor.isReferenceAudible()
+                          && ! processor.isReferenceMonitoring();
+
+        refSource->onClick(); // REF again: same transport becomes audible
+        refRestoresAudibleOk = processor.isReferencePlaying()
+                            && processor.isReferenceAudible()
+                            && processor.isReferenceMonitoring();
 
         transportStrip->onPlay(); // pause
         const bool paused = ! processor.isReferencePlaying()
@@ -897,6 +909,16 @@ int main (int argc, char** argv)
                            && processor.referencePositionSamples() == pausedPosition;
 
         playPauseOk = firstPlay && paused && resumed;
+
+        // LOOP off clears the selected region; full-file play continues.
+        processor.setReferenceLoop (true);
+        processor.setReferenceLoopRange (0.5, 1.0);
+        transportStrip->onLoop();
+        const double duration = 48000.0 > 0.0
+                                    ? (double) processor.referenceLengthSamples() / 48000.0 : 0.0;
+        loopClearOk = ! processor.isReferenceLooping()
+                   && processor.referenceLoopStartSeconds() < 1.0e-6
+                   && std::abs (processor.referenceLoopEndSeconds() - duration) < 1.0e-3;
 
         transportStrip->onMirror();
         const bool mirrorOn = processor.isReferenceMirror()
@@ -919,12 +941,14 @@ int main (int argc, char** argv)
     processor.setReferencePositionSeconds (0.0);
     processor.setReferenceLoop (true); // MIRROR test leaves it off
 
-    std::printf ("reference transport: REF no auto-play %s, PLAY/PAUSE %s, STOP position %s, MIRROR %s\n",
+    std::printf ("reference transport: REF no auto-play %s, PLAY/PAUSE %s, STOP position %s, MIRROR %s, ORIG keeps playing %s, REF audible %s, LOOP clear %s\n",
                  refNoAutoPlay ? "ok" : "FAIL",
                  playPauseOk ? "ok" : "FAIL",
                  stopKeepsPositionOk ? "ok" : "FAIL",
-                 mirrorTransportOk ? "ok" : "FAIL");
-
+                 mirrorTransportOk ? "ok" : "FAIL",
+                 origKeepsPlayingOk ? "ok" : "FAIL",
+                 refRestoresAudibleOk ? "ok" : "FAIL",
+                 loopClearOk ? "ok" : "FAIL");
 
     // ORIG/REF source: with REF monitoring, a silent input must come out as
     // the reference playback and feed the analyser FIFO from it.
@@ -1721,6 +1745,7 @@ int main (int argc, char** argv)
     std::printf ("reset keeps reference: %s\n", resetKeepsReference ? "ok" : "FAIL");
 
     // Loop range: playback must stay inside [0.5, 1.0] s.
+    processor.setReferenceLoop (true);
     processor.setReferenceLoopRange (0.5, 1.0);
     processor.setReferencePositionSeconds (0.9);
     processor.setReferencePlaying (true);
@@ -1738,6 +1763,31 @@ int main (int argc, char** argv)
     const double loopPosition = (double) processor.referencePositionSamples() / 48000.0;
     const bool loopOk = loopPosition >= 0.49 && loopPosition < 1.01;
     std::printf ("reference loop position %.3f s (%s)\n", loopPosition, loopOk ? "ok" : "FAIL");
+
+    // Without a LOOP region, manual playback still runs until STOP and wraps
+    // the whole file instead of falling silent at the end.
+    const double duration = 48000.0 > 0.0
+                                ? (double) processor.referenceLengthSamples() / 48000.0 : 0.0;
+    processor.setReferenceLoop (false);
+    processor.setReferenceLoopRange (0.0, duration);
+    processor.setReferencePositionSeconds (juce::jmax (0.0, duration - 0.05));
+    processor.setReferencePlaying (true);
+    processor.setReferenceAudible (true);
+
+    {
+        juce::AudioBuffer<float> wrapBuffer (2, 512);
+        juce::MidiBuffer wrapMidi;
+        wrapBuffer.clear();
+
+        for (int b = 0; b < 12; ++b)
+            processor.processBlock (wrapBuffer, wrapMidi);
+    }
+
+    const double wrappedPosition = (double) processor.referencePositionSamples() / 48000.0;
+    const bool continuousOk = processor.isReferencePlaying()
+                           && wrappedPosition >= 0.0 && wrappedPosition < duration;
+    std::printf ("reference continuous playback: %.3f s (%s)\n",
+                 wrappedPosition, continuousOk ? "ok" : "FAIL");
 
 
     // Band solo: the 1 kHz tone should pass a 500-2000 Hz solo, 100 Hz cut.
@@ -1907,6 +1957,7 @@ int main (int argc, char** argv)
            && referencePersisted
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
            && refNoAutoPlay && playPauseOk && stopKeepsPositionOk && mirrorTransportOk
+           && origKeepsPlayingOk && refRestoresAudibleOk && loopClearOk && continuousOk
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
            && licenceOk && activationOk
            && targetCycleOk && targetGainOk
