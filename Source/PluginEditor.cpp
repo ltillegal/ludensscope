@@ -3259,6 +3259,19 @@ void LudensScopeEditor::resetDisplay()
 
     syncSnapshots();
 
+    // In REF mode RESET also drops the active reference file and its slot.
+    // In ORIG mode the reference is a background comparison and stays loaded.
+    if (processor.isReferenceMonitoring())
+    {
+        processor.clearReferenceAudio();
+        hasReference = false;
+        hasReferenceBand = false;
+        referencePath.clear();
+        referenceBandPath.clear();
+        spectrumView.setReference (nullptr, false);
+        applyReferenceSettings();
+    }
+
     clearGuideSolo();
 
     truePeakDb = -100.0f;
@@ -3284,6 +3297,10 @@ void LudensScopeEditor::resetDisplay()
     meterPanel.repaint();
     vectorScopeView.repaint();
     oscilloscopeView.repaint();
+
+    // The standalone UI state file is authoritative; RESET must not come back
+    // with the snapshot or reference it just cleared.
+    persistUiState (processor);
 }
 
 void LudensScopeEditor::cycleSpan()

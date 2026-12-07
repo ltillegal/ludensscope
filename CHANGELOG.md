@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.28
+
+- `RESET` now clears the loaded reference file and its active slot when the
+  source is `REF`. In `ORIG` the reference stays loaded as before.
+- The cleared state is written to the standalone UI state file, so the
+  reference does not come back after restarting the plugin.
+- Everything else is unchanged from 1.3.27.
+
+
 ## 1.3.27
 
 - Reference playback now runs continuously until `STOP`. At the end of the

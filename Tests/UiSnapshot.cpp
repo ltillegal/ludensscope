@@ -1680,7 +1680,31 @@ int main (int argc, char** argv)
         && scopeEditor->isReferenceCurveVisible();
     std::printf ("reset keeps reference: %s\n", resetKeepsReference ? "ok" : "FAIL");
 
+    // REF mode is different: RESET drops the loaded file and its active slot.
+    const auto savedReferenceAudio = processor.copyReferenceAudio();
+    const auto savedReference = processor.getReferenceSettings();
+    processor.setReferenceMonitor (true);
+    scopeEditor->resetForTesting();
+
+    const bool resetDropsReference = ! processor.hasReferenceAudio()
+                                  && ! processor.getReferenceSettings().valid
+                                  && processor.getReferencePath().isEmpty();
+    std::printf ("reset in REF drops reference: %s\n",
+                 resetDropsReference ? "ok" : "FAIL");
+
+    // Put the reference back for the loop/continuous tests below.
+    processor.restoreReferenceAudio (savedReferenceAudio,
+                                     savedReference.lufs,
+                                     savedReference.loopStart,
+                                     savedReference.loopEnd,
+                                     savedReference.position);
+    processor.setReferenceCurveInfo (savedReference.path,
+                                     savedReference.curve.data(), true);
+    processor.setReferenceMonitor (false);
+    scopeEditor->timerCallback();
+
     // Loop range: playback must stay inside [0.5, 1.0] s.
+    processor.setReferenceMirror (false);
     processor.setReferenceLoop (true);
     processor.setReferenceLoopRange (0.5, 1.0);
     processor.setReferencePositionSeconds (0.9);
@@ -1704,6 +1728,7 @@ int main (int argc, char** argv)
     // the whole file instead of falling silent at the end.
     const double duration = 48000.0 > 0.0
                                 ? (double) processor.referenceLengthSamples() / 48000.0 : 0.0;
+    processor.setReferenceMirror (false);
     processor.setReferenceLoop (false);
     processor.setReferenceLoopRange (0.0, duration);
     processor.setReferencePositionSeconds (juce::jmax (0.0, duration - 0.05));
@@ -1866,6 +1891,7 @@ int main (int argc, char** argv)
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
            && refNoAutoPlay && playPauseOk && stopKeepsPositionOk && mirrorTransportOk
            && origKeepsPlayingOk && refRestoresAudibleOk && loopClearOk && continuousOk
+           && resetDropsReference
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
            && licenceOk && activationOk
            && liteLayoutOk ? 0 : 1;

@@ -208,10 +208,11 @@ cmake --build --preset dev -j$(nproc)
    first; a longer file is truncated and a dialog says so.
 
    `FREEZE` stops the frame; `RESET` clears peaks, loudness, the selected
-   snapshot and the counters, but the loaded reference and its slot stay;
-   `UNDO` restores the state from before the last reset (integrated loudness,
-   LRA, snapshot and counters). `OPTIONS → Export` also exports snapshots to CSV (bin, frequency,
-   levels A–D).
+   snapshot and the counters. In `REF` mode it also clears the loaded reference
+   file and its active slot; in `ORIG` the reference stays. `UNDO` restores the
+   meters, integrated loudness, LRA, snapshot and counters from before the last
+   reset, but not a reference file cleared by RESET. `OPTIONS → Export` also
+   exports snapshots to CSV (bin, frequency, levels A–D).
 
    The project state stores the snapshots, all FFT settings, the view (guide
    genre and visibility, M/S curve, per-band stereo field, peak markers,
