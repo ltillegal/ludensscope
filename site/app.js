@@ -187,3 +187,37 @@ fetch(releaseApi, { headers: { Accept: "application/vnd.github+json" } })
     else start();
   });
 })();
+
+/* The theme loop ships in two sizes: 848 px (about 800 KB) and 480 px for
+   phones (about 270 KB). The right one is attached here so a narrow screen
+   never downloads the desktop file; without JS the poster still shows. */
+(() => {
+  const video = document.querySelector("video[data-webm]");
+  if (!video) return;
+
+  const narrow = window.matchMedia("(max-width: 760px)").matches;
+  const saveData = navigator.connection && navigator.connection.saveData;
+  const src = narrow || saveData ? video.dataset.mobile : null;
+
+  if (src) {
+    const source = document.createElement("source");
+    source.src = src;
+    source.type = "video/mp4";
+    video.appendChild(source);
+  } else {
+    // MP4 first: at this length it encodes smaller than VP9 (800 KB vs 1 MB).
+    const mp4 = document.createElement("source");
+    mp4.src = video.dataset.mp4;
+    mp4.type = "video/mp4";
+    video.appendChild(mp4);
+
+    const webm = document.createElement("source");
+    webm.src = video.dataset.webm;
+    webm.type = "video/webm";
+    video.appendChild(webm);
+  }
+
+  video.load();
+  const started = video.play();
+  if (started && started.catch) started.catch(() => {});
+})();
