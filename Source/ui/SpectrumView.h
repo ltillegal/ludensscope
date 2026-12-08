@@ -1569,6 +1569,27 @@ private:
         sleeveAnchorDb += 0.08f * (median - sleeveAnchorDb);
     }
 
+    // Moving average in log-frequency space (~1/6 octave radius). The profile
+    // is built from 30 third-octave bands, so this removes the corners at the
+    // band joints without changing the target's overall shape.
+    static void smoothCurve (std::array<float, numBins>& data) noexcept
+    {
+        constexpr int radius = 12;
+        const std::array<float, numBins> source = data;
+
+        for (int i = 0; i < numBins; ++i)
+        {
+            const int from = juce::jmax (0, i - radius);
+            const int to = juce::jmin (numBins - 1, i + radius);
+            double sum = 0.0;
+
+            for (int j = from; j <= to; ++j)
+                sum += (double) source[(size_t) j];
+
+            data[(size_t) i] = (float) (sum / (double) (to - from + 1));
+        }
+    }
+
     // Genre sleeve: the calibrated profile shape, converted to the display's
     // per-bin domain and anchored on the loaded REF (or the live average), so
     // the level matches the material while the shape stays the genre's. RANGE
@@ -1596,6 +1617,34 @@ private:
         const float target = useReference ? medianCurveDb (reference) : sleeveAnchorDb;
         const float anchor = target - genresleeve::profileMeanDb (*gp);
 
+        // Build the sleeve in the display domain, then smooth it: the profiles
+        // are 30 third-octave bands, so raw interpolation has a corner at every
+        // band centre. A ~1/6 octave moving average turns that into the
+        // continuous target band the TBC-style sleeve reads as.
+        std::array<float, numBins> medianDb {}, lowDb {}, highDb {};
+
+        for (int i = 0; i < numBins; ++i)
+        {
+            const float hz = genresleeve::binFrequency (i, numBins);
+            const float correction = genresleeve::bandToDisplayDb (hz);
+            const float gain = genresleeve::gainDb (sleeveRangeIndex, sleeveSlopeIndex, hz);
+
+            medianDb[(size_t) i] = gp->median[(size_t) i] + correction + anchor + gain;
+            lowDb[(size_t) i] = gp->low[(size_t) i] + correction + anchor + gain;
+            highDb[(size_t) i] = gp->high[(size_t) i] + correction + anchor + gain;
+        }
+
+        smoothCurve (medianDb);
+        smoothCurve (lowDb);
+        smoothCurve (highDb);
+
+        // A sleeve, not a line: keep it at least +/-4.5 dB wide everywhere.
+        for (int i = 0; i < numBins; ++i)
+        {
+            lowDb[(size_t) i] = juce::jmin (lowDb[(size_t) i], medianDb[(size_t) i] - 4.5f);
+            highDb[(size_t) i] = juce::jmax (highDb[(size_t) i], medianDb[(size_t) i] + 4.5f);
+        }
+
         // Draw the full calibrated profile range, not a shortened middle:
         // a curve that stops at 16 kHz reads as broken in a 20 kHz plot.
         const float fLow = juce::jmax (rangeLow, 25.0f);
@@ -1608,14 +1657,6 @@ private:
         const float endFraction = fractionForHz (fHigh);
         const int steps = juce::jmax (2, (int) std::ceil ((endFraction - startFraction) * plot.getWidth()));
 
-        const auto sleeveDb = [&] (float fraction, const std::array<float, numBins>& curve)
-        {
-            const float hz = frequencyForFraction (fraction);
-            return levelAt (curve, fraction)
-                 + genresleeve::bandToDisplayDb (hz) + anchor
-                 + genresleeve::gainDb (sleeveRangeIndex, sleeveSlopeIndex, hz);
-        };
-
         const auto makeMedian = [&]
         {
             juce::Path path;
@@ -1625,7 +1666,7 @@ private:
                 const float fraction = startFraction + (endFraction - startFraction)
                                                            * (float) s / (float) (steps - 1);
                 const float x = xFor (fraction);
-                const float y = yFor (sleeveDb (fraction, gp->median));
+                const float y = yFor (levelAt (medianDb, fraction));
 
                 if (s == 0) path.startNewSubPath (x, y);
                 else        path.lineTo (x, y);
@@ -1643,7 +1684,7 @@ private:
                 const float fraction = startFraction + (endFraction - startFraction)
                                                            * (float) s / (float) (steps - 1);
                 const float x = xFor (fraction);
-                const float hi = yFor (sleeveDb (fraction, gp->high));
+                const float hi = yFor (levelAt (highDb, fraction));
 
                 if (s == 0) path.startNewSubPath (x, hi);
                 else        path.lineTo (x, hi);
@@ -1653,7 +1694,7 @@ private:
             {
                 const float fraction = startFraction + (endFraction - startFraction)
                                                            * (float) s / (float) (steps - 1);
-                path.lineTo (xFor (fraction), yFor (sleeveDb (fraction, gp->low)));
+                path.lineTo (xFor (fraction), yFor (levelAt (lowDb, fraction)));
             }
 
             path.closeSubPath();
@@ -1700,10 +1741,17 @@ private:
 
         if (sleeveMedian)
         {
-            g.setColour (theme::accent2.withAlpha (0.92f * fade));
-            g.strokePath (makeMedian(), juce::PathStrokeType (1.6f,
-                                                              juce::PathStrokeType::curved,
-                                                              juce::PathStrokeType::rounded));
+            const auto median = makeMedian();
+
+            // A brighter line with a soft halo: the sleeve band alone reads as
+            // a smudge, the median is what the eye follows.
+            g.setColour (theme::accent2.withAlpha (0.20f * fade));
+            g.strokePath (median, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
+
+            g.setColour (theme::accent2.withAlpha (0.98f * fade));
+            g.strokePath (median, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
         }
     }
 

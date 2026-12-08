@@ -13,7 +13,10 @@
   genre's shape while sitting on the loaded REF track, or on a slow average of
   the live curve when no REF is loaded. Profiles are band power, so they are
   converted to the display's per-bin domain (-3 dB/oct); without that the
-  sleeve sat ~20 dB too flat between 100 Hz and 10 kHz. Right-click in the plot
+  sleeve sat ~20 dB too flat between 100 Hz and 10 kHz. The band is smoothed
+  over ~1/6 octave with a 4.5 dB minimum half-width and a brighter median, so
+  it reads as one continuous target instead of a 30-band polyline. Right-click
+  in the plot
   or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
   separately, `ANCHOR` (Auto / REF / MIX), `RANGE` shift, `SLOPE` tilt around
   1 kHz and reset. `SNAP` replaced the rail `GENRES` button and cycles snapshot
