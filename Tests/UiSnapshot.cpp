@@ -918,6 +918,10 @@ int main (int argc, char** argv)
     {
         scopeEditor->setInterfaceTheme (0);
         scopeEditor->setExperimentalGenresForTesting (true);
+
+        // A stale saved UI state must not decide the preview: the REF curve is
+        // opt-in and off by default, so keep it off until the genre shots.
+        scopeEditor->setShowReferenceCurveForTesting (false);
     }
     const bool slotBLoaded = scopeEditor != nullptr
         && processor.getActiveReferenceSlot() == 1
@@ -1331,6 +1335,7 @@ int main (int argc, char** argv)
 
         scopeEditor->selectGenreForTesting (6); // HOUSE
         scopeEditor->setGenreSleeveForTesting (true, true, true, 2, 0);
+        scopeEditor->setShowReferenceCurveForTesting (true);
         scopeEditor->setRangeForTesting (20.0f, 20000.0f);
 
         std::printf ("genre sleeve profile mean (HOUSE): %.1f dB\n",
@@ -1367,6 +1372,7 @@ int main (int argc, char** argv)
         }
 
         scopeEditor->closeGenreSleevePanelForTesting();
+        scopeEditor->setShowReferenceCurveForTesting (false);
         scopeEditor->setFullscreenForTesting (false);
 
         // The panel (and the chip) must not exist outside the fullscreen FFT.
@@ -1785,7 +1791,8 @@ int main (int argc, char** argv)
     testView.genreSleeveParts = 1;
     testView.genreSleeveRange = 3;
     testView.genreSleeveSlope = 4;
-    testView.genreSleeveAnchor = 2;
+    testView.referenceCurve = 1;
+    testView.sleeveOnReference = 0;
     testView.fullscreenReference = 0;
     testView.matchSource = 1;
     testView.spanIndex = 2;
@@ -1824,7 +1831,8 @@ int main (int argc, char** argv)
                               && restoredView.genreSleeveParts == 1
                               && restoredView.genreSleeveRange == 3
                               && restoredView.genreSleeveSlope == 4
-                              && restoredView.genreSleeveAnchor == 2;
+                              && restoredView.referenceCurve == 1
+                              && restoredView.sleeveOnReference == 0;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1

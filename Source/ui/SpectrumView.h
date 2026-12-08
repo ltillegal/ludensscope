@@ -187,16 +187,29 @@ public:
     // its centre line; both parts can be switched off from the right-click
     // panel.
     void setGenreSleeve (bool enabled, bool corridor, bool median,
-                         int rangeIndex, int slopeIndex, int anchorIndex = 0) noexcept
+                         int rangeIndex, int slopeIndex, bool onReference = true) noexcept
     {
         sleeveEnabled = enabled;
         sleeveCorridor = corridor;
         sleeveMedian = median;
         sleeveRangeIndex = genresleeve::clampRange (rangeIndex);
         sleeveSlopeIndex = genresleeve::clampSlope (slopeIndex);
-        sleeveAnchorIndex = juce::jlimit (0, 2, anchorIndex);
+        sleeveOnReference = onReference;
         repaint();
     }
+
+    // The dashed reference spectrum is optional: a loaded REF file can be used
+    // for listening without covering the FFT with its curve.
+    void setShowReferenceCurve (bool shouldShow) noexcept
+    {
+        if (showReferenceCurve == shouldShow)
+            return;
+
+        showReferenceCurve = shouldShow;
+        repaint();
+    }
+
+    bool isReferenceCurveShown() const noexcept { return showReferenceCurve; }
 
     bool isGenreSleeveEnabled() const noexcept { return sleeveEnabled; }
 
@@ -677,7 +690,7 @@ public:
             g.strokePath (sidePath, juce::PathStrokeType (1.1f));
         }
 
-        if (hasReference)
+        if (hasReference && showReferenceCurve)
         {
             if (hasReferenceBand)
             {
@@ -1471,11 +1484,13 @@ private:
     // reference placeholder owns this corner when the reference is not loaded.
     void drawSpectrumLegend (juce::Graphics& g, juce::Rectangle<float> plot) const
     {
-        if ((genreIndex < 0 && ! hasReference) || referencePlaceholder.isNotEmpty())
+        if ((genreIndex < 0 && ! (hasReference && showReferenceCurve))
+            || referencePlaceholder.isNotEmpty())
             return;
 
         const float s = uiScale;
-        const int rows = 1 + (genreIndex >= 0 ? 1 : 0) + (hasReference ? 1 : 0);
+        const bool refRow = hasReference && showReferenceCurve;
+        const int rows = 1 + (genreIndex >= 0 ? 1 : 0) + (refRow ? 1 : 0);
         const float rowHeight = 12.0f * s;
         const float width = 158.0f * s;
         const float height = 6.0f * s + rowHeight * (float) rows;
@@ -1525,7 +1540,7 @@ private:
                      theme::accent2, false);
         }
 
-        if (hasReference)
+        if (refRow)
             drawRow ("REF", theme::text, true);
     }
 
@@ -1569,12 +1584,12 @@ private:
         sleeveAnchorDb += 0.08f * (median - sleeveAnchorDb);
     }
 
-    // Moving average in log-frequency space (~1/6 octave radius). The profile
+    // Moving average in log-frequency space (~1/3 octave radius). The profile
     // is built from 30 third-octave bands, so this removes the corners at the
     // band joints without changing the target's overall shape.
     static void smoothCurve (std::array<float, numBins>& data) noexcept
     {
-        constexpr int radius = 12;
+        constexpr int radius = 20;
         const std::array<float, numBins> source = data;
 
         for (int i = 0; i < numBins; ++i)
@@ -1610,16 +1625,16 @@ private:
         if (gp == nullptr)
             return;
 
-        // The sleeve sits on the material: the loaded REF when there is one,
-        // otherwise a slow average of the live curve. ANCHOR overrides the
-        // source; the shape stays the genre profile and RANGE trims the level.
-        const bool useReference = hasReference && sleeveAnchorIndex != 2;
+        // The sleeve sits on the material: the loaded REF when "Sleeve on REF"
+        // is enabled (OPTIONS -> Display), otherwise a slow average of the live
+        // curve. The shape stays the genre profile and RANGE trims the level.
+        const bool useReference = hasReference && sleeveOnReference;
         const float target = useReference ? medianCurveDb (reference) : sleeveAnchorDb;
         const float anchor = target - genresleeve::profileMeanDb (*gp);
 
         // Build the sleeve in the display domain, then smooth it: the profiles
         // are 30 third-octave bands, so raw interpolation has a corner at every
-        // band centre. A ~1/6 octave moving average turns that into the
+        // band centre. A ~1/3 octave moving average turns that into the
         // continuous target band the TBC-style sleeve reads as.
         std::array<float, numBins> medianDb {}, lowDb {}, highDb {};
 
@@ -1647,7 +1662,9 @@ private:
 
         // Draw the full calibrated profile range, not a shortened middle:
         // a curve that stops at 16 kHz reads as broken in a 20 kHz plot.
-        const float fLow = juce::jmax (rangeLow, 25.0f);
+        // Draw from the bottom of the view: a sleeve cut at 25 Hz looked
+        // truncated on a 20 Hz plot.
+        const float fLow = rangeLow;
         const float fHigh = juce::jmin (rangeHigh, 20000.0f);
 
         if (fHigh <= fLow)
@@ -1866,7 +1883,8 @@ private:
     bool sleeveMedian = true;
     float sleeveAnchorDb = -20.0f;
     bool sleeveAnchorReady = false;
-    int sleeveAnchorIndex = 0;
+    bool sleeveOnReference = true;
+    bool showReferenceCurve = true;
     int sleeveRangeIndex = genresleeve::defaultRangeIndex;
     int sleeveSlopeIndex = genresleeve::defaultSlopeIndex;
 

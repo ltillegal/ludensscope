@@ -234,7 +234,8 @@ public:
         int genreSleeveParts = 3;
         int genreSleeveRange = 2;
         int genreSleeveSlope = 0;
-        int genreSleeveAnchor = 0; // 0 = auto, 1 = REF, 2 = MIX
+        int referenceCurve = 0;     // dashed REF spectrum; opt-in
+        int sleeveOnReference = 1;  // genre sleeve sits on the loaded REF
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

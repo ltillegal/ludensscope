@@ -144,17 +144,20 @@ cmake --build --preset dev -j$(nproc)
    genre chip: the arrows cycle the profiles, the name opens the list (`Off`
    plus the profiles; the six metal profiles live under `METAL`). Selecting a
    profile draws the amber sleeve - the p10-p90 corridor and its median - over
-   25 Hz - 20 kHz. Its shape is the calibrated genre profile and stays fixed,
-   while its level sits on the loaded REF track when there is one (otherwise on
-   a slow average of the live curve), so the sleeve is compared with the
-   material instead of floating at an arbitrary level. Right-click in the plot
+   20 Hz - 20 kHz. Its shape is the calibrated genre profile, smoothed over
+   ~1/3 octave and never narrower than 4.5 dB, so it stays a continuous band.
+   Its level sits on the loaded REF track (otherwise on a slow average of the
+   live curve), so it is compared with the material instead of floating at an
+   arbitrary level; `OPTIONS → Display → Sleeve on REF` turns that anchoring
+   off. The dashed spectrum of the loaded REF file is opt-in as well
+   (`OPTIONS → Display → REF curve`, off by default). Right-click in the plot
    or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
-   separately, `ANCHOR` (Auto / REF / MIX), `RANGE` shift, `SLOPE` tilt around
-   1 kHz, and reset. The chip and the sleeve exist only in the fullscreen FFT,
-   and only in PRO; leaving fullscreen keeps the selection. In
-   Lite the chip is hidden - GENRES is a PRO feature. With a reference loaded,
-   a small legend in the plot's top-right corner names LIVE / GENRE / REF.
-   The `SNAP` button in the right rail cycles the snapshot slots A-D.
+   separately, `RANGE` shift, `SLOPE` tilt around 1 kHz, and reset. The chip
+   and the sleeve exist only in the fullscreen FFT, and only in PRO; leaving
+   fullscreen keeps the selection. In Lite the chip is hidden - GENRES is a PRO
+   feature. With the REF curve shown, a small legend in the plot's top-right
+   corner names LIVE / GENRE / REF. The `SNAP` button in the right rail cycles
+   the snapshot slots A-D.
 
    The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
    `Export` submenus: window size 2048–16384, window function

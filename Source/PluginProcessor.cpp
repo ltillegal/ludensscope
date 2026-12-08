@@ -7,7 +7,7 @@
 namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
-    constexpr int snapshotVersion = 22;
+    constexpr int snapshotVersion = 23;
 
     // One serialized reference slot is a path, the valid flag, the curve, the
     // LUFS figure and three doubles. Keep this next to the reader so a change in
@@ -150,8 +150,14 @@ namespace
             if (version >= 21 && ! reader.skip (4)) // experimental GENRES
                 return false;
 
-            if (version >= 22 && ! reader.skip (20)) // static sleeve display
-                return false;
+            if (version >= 22)
+            {
+                if (! reader.skip (20)) // sleeve display (v22)
+                    return false;
+
+                if (version >= 23 && ! reader.skip (4)) // REF curve + sleeve on REF
+                    return false;
+            }
         }
 
         if (version >= 8)
@@ -1009,7 +1015,8 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.genreSleeveParts);
     stream.writeInt (viewSettingsValue.genreSleeveRange);
     stream.writeInt (viewSettingsValue.genreSleeveSlope);
-    stream.writeInt (viewSettingsValue.genreSleeveAnchor);
+    stream.writeInt (viewSettingsValue.referenceCurve);
+    stream.writeInt (viewSettingsValue.sleeveOnReference);
 
     syncActiveReferenceSlot();
 
@@ -1178,7 +1185,16 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
             view.genreSleeveParts = juce::jlimit (0, 3, stream.readInt());
             view.genreSleeveRange = juce::jlimit (0, 4, stream.readInt());
             view.genreSleeveSlope = juce::jlimit (0, 4, stream.readInt());
-            view.genreSleeveAnchor = juce::jlimit (0, 2, stream.readInt());
+
+            if (version >= 23)
+            {
+                view.referenceCurve = stream.readInt() != 0 ? 1 : 0;
+                view.sleeveOnReference = stream.readInt() != 0 ? 1 : 0;
+            }
+            else
+            {
+                (void) stream.readInt(); // v22 sleeve anchor (removed in v23)
+            }
         }
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2

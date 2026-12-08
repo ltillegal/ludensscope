@@ -1515,6 +1515,11 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addItem (604, full ? "Stereo field by band" : "Stereo field by band [PRO]", full, showStereoField);
 
     displayMenu.addSeparator();
+    displayMenu.addSectionHeader (full ? "Reference file" : "Reference file (PRO)");
+    displayMenu.addItem (762, "REF curve", full, showReferenceCurve);
+    displayMenu.addItem (763, "Sleeve on REF", full, sleeveOnReference);
+
+    displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Gain staging" : "Gain staging (PRO)");
     displayMenu.addItem (720, "Reference lines", full, gainStaging);
     displayMenu.addItem (721, "0 VU = -18 dBFS (EBU)", full, vuZeroDbfs == -18);
@@ -1660,6 +1665,24 @@ void LudensScopeEditor::applyFftMenu (int result)
     if (result == 760)
     {
         toggleFftExpanded();
+        return;
+    }
+
+    if (result == 762)
+    {
+        showReferenceCurve = ! showReferenceCurve;
+        spectrumView.setShowReferenceCurve (showReferenceCurve);
+        saveViewSettings();
+        repaint();
+        return;
+    }
+
+    if (result == 763)
+    {
+        sleeveOnReference = ! sleeveOnReference;
+        applyGenreSleeveSettings();
+        saveViewSettings();
+        repaint();
         return;
     }
 
@@ -2216,7 +2239,9 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     genreSleeveMedian = (settings.genreSleeveParts & 2) != 0;
     genreSleeveRangeIndex = genresleeve::clampRange (settings.genreSleeveRange);
     genreSleeveSlopeIndex = genresleeve::clampSlope (settings.genreSleeveSlope);
-    genreSleeveAnchorIndex = juce::jlimit (0, 2, settings.genreSleeveAnchor);
+    showReferenceCurve = settings.referenceCurve != 0;
+    sleeveOnReference = settings.sleeveOnReference != 0;
+    spectrumView.setShowReferenceCurve (showReferenceCurve);
 
     applyGenreVisibility();
 
@@ -2321,7 +2346,8 @@ void LudensScopeEditor::saveViewSettings()
     settings.genreSleeveParts = (genreSleeveCorridor ? 1 : 0) | (genreSleeveMedian ? 2 : 0);
     settings.genreSleeveRange = genreSleeveRangeIndex;
     settings.genreSleeveSlope = genreSleeveSlopeIndex;
-    settings.genreSleeveAnchor = genreSleeveAnchorIndex;
+    settings.referenceCurve = showReferenceCurve ? 1 : 0;
+    settings.sleeveOnReference = sleeveOnReference ? 1 : 0;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 
@@ -2969,7 +2995,7 @@ void LudensScopeEditor::applyGenreSleeveSettings()
 {
     spectrumView.setGenreSleeve (genreSleeveEnabled, genreSleeveCorridor,
                                  genreSleeveMedian, genreSleeveRangeIndex,
-                                 genreSleeveSlopeIndex, genreSleeveAnchorIndex);
+                                 genreSleeveSlopeIndex, sleeveOnReference);
 }
 
 void LudensScopeEditor::cycleGenre (int delta)
@@ -2996,7 +3022,6 @@ void LudensScopeEditor::resetGenreSleeveSettings()
     genreSleeveMedian = true;
     genreSleeveRangeIndex = genresleeve::defaultRangeIndex;
     genreSleeveSlopeIndex = genresleeve::defaultSlopeIndex;
-    genreSleeveAnchorIndex = 0;
 
     applyGenreSleeveSettings();
 
@@ -3004,7 +3029,7 @@ void LudensScopeEditor::resetGenreSleeveSettings()
     {
         genreSleevePanel->setValues ({ genreSleeveEnabled, genreSleeveCorridor,
                                        genreSleeveMedian, genreSleeveRangeIndex,
-                                       genreSleeveSlopeIndex, genreSleeveAnchorIndex });
+                                       genreSleeveSlopeIndex });
     }
 
     saveViewSettings();
@@ -3028,8 +3053,7 @@ void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
     auto panel = std::make_unique<GenreSleevePanel>();
     panel->setSize (size.x, size.y);
     panel->setValues ({ genreSleeveEnabled, genreSleeveCorridor, genreSleeveMedian,
-                        genreSleeveRangeIndex, genreSleeveSlopeIndex,
-                        genreSleeveAnchorIndex });
+                        genreSleeveRangeIndex, genreSleeveSlopeIndex });
 
     panel->onChange = [this] (const GenreSleevePanel::Values& values)
     {
@@ -3038,7 +3062,6 @@ void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
         genreSleeveMedian = values.median;
         genreSleeveRangeIndex = values.rangeIndex;
         genreSleeveSlopeIndex = values.slopeIndex;
-        genreSleeveAnchorIndex = values.anchorIndex;
 
         applyGenreSleeveSettings();
         saveViewSettings();

@@ -20,7 +20,6 @@ public:
         bool median = true;
         int rangeIndex = genresleeve::defaultRangeIndex;
         int slopeIndex = genresleeve::defaultSlopeIndex;
-        int anchorIndex = 0; // 0 = auto (REF when loaded, else MIX), 1 = REF, 2 = MIX
     };
 
     GenreSleevePanel()
@@ -43,7 +42,7 @@ public:
     static juce::Point<int> preferredSize (float scale)
     {
         const float s = juce::jlimit (0.75f, 1.5f, scale);
-        return { juce::roundToInt (300.0f * s), juce::roundToInt (234.0f * s) };
+        return { juce::roundToInt (300.0f * s), juce::roundToInt (208.0f * s) };
     }
 
     void paint (juce::Graphics& g) override
@@ -72,7 +71,7 @@ public:
         g.setColour (theme::accent2.withAlpha (0.65f));
         g.drawText ("SHAPE FIXED", layout.title, juce::Justification::centredRight);
 
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 5; ++i)
             drawRow (g, layout, (Row) i);
 
         g.setColour (theme::panelLine.withAlpha (0.55f));
@@ -103,7 +102,7 @@ public:
             return;
         }
 
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             if (! layout.rows[(size_t) i].contains (e.position))
                 continue;
@@ -130,7 +129,7 @@ public:
         int row = -1;
         int option = -1;
 
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             if (! layout.rows[(size_t) i].contains (e.position))
                 continue;
@@ -171,14 +170,14 @@ public:
     }
 
 private:
-    enum class Row { sleeve = 0, corridor, median, anchor, range, slope };
+    enum class Row { sleeve = 0, corridor, median, range, slope };
 
     struct Layout
     {
         float scale = 1.0f;
         juce::Rectangle<float> panel;
         juce::Rectangle<float> title;
-        std::array<juce::Rectangle<float>, 6> rows {};
+        std::array<juce::Rectangle<float>, 5> rows {};
         juce::Rectangle<float> reset;
         juce::Rectangle<float> hint;
         float labelWidth = 0.0f;
@@ -202,7 +201,7 @@ private:
 
         layout.labelWidth = 88.0f * s;
 
-        const float rowHeight = content.getHeight() / 6.0f;
+        const float rowHeight = content.getHeight() / 5.0f;
 
         for (auto& row : layout.rows)
             row = content.removeFromTop (rowHeight);
@@ -220,10 +219,7 @@ private:
 
     static int optionCount (Row row) noexcept
     {
-        if (row == Row::range || row == Row::slope)
-            return 5;
-
-        return row == Row::anchor ? 3 : 2;
+        return row == Row::range || row == Row::slope ? 5 : 2;
     }
 
     static juce::StringArray optionLabels (Row row)
@@ -234,8 +230,6 @@ private:
                 return { "-12", "-6", "0", "+6", "+12" };
             case Row::slope:
                 return { "0", "1.5", "3", "4.5", "6" };
-            case Row::anchor:
-                return { "Auto", "REF", "MIX" };
             default:
                 return { "Off", "On" };
         }
@@ -248,7 +242,6 @@ private:
             case Row::sleeve:   return "SLEEVE";
             case Row::corridor: return "CORRIDOR";
             case Row::median:   return "MEDIAN";
-            case Row::anchor:   return "ANCHOR";
             case Row::range:    return "RANGE dB";
             case Row::slope:    return "SLOPE dB/oct";
         }
@@ -265,7 +258,6 @@ private:
             case Row::median:   return v.median ? 1 : 0;
             case Row::range:    return genresleeve::clampRange (v.rangeIndex);
             case Row::slope:    return genresleeve::clampSlope (v.slopeIndex);
-            case Row::anchor:   return juce::jlimit (0, 2, v.anchorIndex);
         }
 
         return 0;
@@ -333,7 +325,6 @@ private:
             case Row::median:   next.median = index != 0; break;
             case Row::range:    next.rangeIndex = index; break;
             case Row::slope:    next.slopeIndex = index; break;
-            case Row::anchor:   next.anchorIndex = index; break;
         }
 
         values = next;

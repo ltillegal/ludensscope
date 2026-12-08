@@ -9,18 +9,19 @@
   `linux.deb` / `linux-arm64.deb` asset.
 - `GENRES` is a fullscreen-FFT experiment (`OPTIONS -> Experimental ->
   Genres`): a centred `< HOUSE >` chip cycles the 18 profiles and the name
-  opens the list. The sleeve (p10-p90 corridor plus its median) keeps the
-  genre's shape while sitting on the loaded REF track, or on a slow average of
-  the live curve when no REF is loaded. Profiles are band power, so they are
-  converted to the display's per-bin domain (-3 dB/oct); without that the
+  opens the list. The sleeve (p10-p90 corridor plus its median) runs from
+  20 Hz to 20 kHz, keeps the genre's shape and sits on the loaded REF track
+  (or on a slow average of the live curve when no REF is loaded; `OPTIONS ->
+  Display -> Sleeve on REF` turns that off). Profiles are band power, so they
+  are converted to the display's per-bin domain (-3 dB/oct); without that the
   sleeve sat ~20 dB too flat between 100 Hz and 10 kHz. The band is smoothed
-  over ~1/6 octave with a 4.5 dB minimum half-width and a brighter median, so
-  it reads as one continuous target instead of a 30-band polyline. Right-click
-  in the plot
+  over ~1/3 octave with a 4.5 dB minimum half-width and a brighter median, so
+  it reads as one continuous target. The dashed REF spectrum is opt-in
+  (`OPTIONS -> Display -> REF curve`, off by default). Right-click in the plot
   or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
-  separately, `ANCHOR` (Auto / REF / MIX), `RANGE` shift, `SLOPE` tilt around
-  1 kHz and reset. `SNAP` replaced the rail `GENRES` button and cycles snapshot
-  slots A-D with per-slot indicators.
+  separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and reset. `SNAP`
+  replaced the rail `GENRES` button and cycles snapshot slots A-D with per-slot
+  indicators.
 - Reference transport: `PLAY` is play/pause and runs continuously until
   `STOP`; `STOP` keeps the position. Switching to `ORIG` mutes the reference
   but keeps its transport running; `REF` makes it audible again. Selecting
@@ -38,7 +39,7 @@
 - The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
-  loaded reference. Project state is v22.
+  loaded reference. Project state is v23.
 
 ## 1.3.11
 
