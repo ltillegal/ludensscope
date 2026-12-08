@@ -66,7 +66,7 @@
         <tr><td>Formats</td><td>VST3, AU, AAX, CLAP, standalone application</td></tr>
         <tr><td>Platforms</td><td>macOS (universal, Apple Silicon native), Windows 10/11 (64-bit), Linux x86_64 and arm64 (.deb)</td></tr>
         <tr><td>Editions</td><td>Lite — free, no time limit. PRO — €19, one offline licence key</td></tr>
-        <tr><td>Latest version</td><td>1.3.21, 4 December 2026</td></tr>
+        <tr><td>Latest version</td><td>1.3.28, 7 December 2026</td></tr>
         <tr><td>Website</td><td><a href="https://ludensscope.com/">ludensscope.com</a></td></tr>
         <tr><td>Source &amp; releases</td><td><a href="https://github.com/ltillegal/ludensscope">github.com/ltillegal/ludensscope</a></td></tr>
         <tr><td>KVR</td><td><a href="https://www.kvraudio.com/product/ludensscope-by-alek-ludens">kvraudio.com/product/ludensscope-by-alek-ludens</a></td></tr>
@@ -88,6 +88,8 @@
     </ul>
 
     <h2>Latest release</h2>
+    <p><strong>1.3.28, 7 December 2026</strong> — the reference workflow behaves the way it reads: <code>RESET</code> clears the loaded reference and its slot, playback runs until <code>STOP</code> instead of stopping at the end of the file, and <code>REF</code> shows a <code>READY — PRESS PLAY</code> badge instead of a silent strip.</p>
+    <p><strong>1.3.22, 6 December 2026</strong> — <code>SNAP</code> takes the slot the <code>MONO</code> button had in the right rail: each press cycles the visible snapshot.</p>
     <p><strong>1.3.21, 4 December 2026</strong> - the plugin shows a startup update banner when a newer release exists, with up to four highlights and a direct installer link for the right platform; on Linux the update now picks the arm64 installer on ARM machines instead of matching loosely.</p>
     <p><strong>1.3.20, 4 December 2026</strong> - the update banner, and <code>RESET</code> no longer unloads the reference: peaks, loudness, the selected snapshot and the counters are cleared, while the REF file, its curve and its slot stay.</p>
     <p><strong>1.3.11, 2 December 2026</strong> - the spectrum hover readout (band correlation and side/mid level) moved from the tooltip, where its last line was clipped, into the inspector box next to the cursor.</p>
@@ -106,8 +108,8 @@
     <div class="press-shots">
 
       <figure>
-        <a href="../assets/report.png?v=1.3.21-3"><img src="../assets/report.png?v=1.3.21-3" width="420" height="594" alt="One-page PDF track report: integrated loudness, LRA, PLR, true peak and the short-term timeline against the target"></a>
-        <figcaption><a href="../assets/report.png?v=1.3.21-3">report.png</a> — the whole one-page PDF report: loudness numbers, the short-term timeline against the target and the band balance (PRO)</figcaption>
+        <a href="../assets/report.png?v=1.3.28-2"><img src="../assets/report.png?v=1.3.28-2" width="420" height="594" alt="One-page PDF track report: integrated loudness, LRA, PLR, true peak and the short-term timeline against the target"></a>
+        <figcaption><a href="../assets/report.png?v=1.3.28-2">report.png</a> — the whole one-page PDF report: loudness numbers, the short-term timeline against the target and the band balance (PRO)</figcaption>
       </figure>
       <figure>
         <a href="../assets/ui-preview.jpg?v=1.3.10-2"><img src="../assets/ui-preview.jpg?v=1.3.10-2" width="1060" height="700" alt="LudensScope PRO interface with a reference track loaded"></a>
