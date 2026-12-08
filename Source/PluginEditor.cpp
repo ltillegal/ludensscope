@@ -556,14 +556,20 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     };
 
     // Our own state file is authoritative in the kiosk session.
-    restorePersistedUiState (processor);
+    // The persisted UI state is written on view changes only, so it can be older
+    // than a reference the user loaded afterwards. Restoring it would drop that
+    // reference: only apply it when the live processor has nothing to lose.
+    if (! processor.hasReferenceAudio())
+        restorePersistedUiState (processor);
 
     syncSnapshots();
 
     readLeft.resize (readChunk);
     readRight.resize (readChunk);
 
-    preparedSampleRate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0;
+    // 0 means "the host has not told us yet": the first timer tick adopts the real
+    // rate instead of pretending it changed from 48 kHz and dropping the caches.
+    preparedSampleRate = processor.getSampleRate();
     prepareScopeBuffer (preparedSampleRate);
     analyzer.prepare (preparedSampleRate);
     sideAnalyzer.prepare (preparedSampleRate);
@@ -946,7 +952,9 @@ void LudensScopeEditor::timerCallback()
 {
     const double sampleRate = processor.getSampleRate();
 
-    if (sampleRate > 0.0 && std::abs (sampleRate - preparedSampleRate) > 1.0e-6)
+    const bool rateKnown = preparedSampleRate > 0.0;
+
+    if (sampleRate > 0.0 && (! rateKnown || std::abs (sampleRate - preparedSampleRate) > 1.0e-6))
     {
         preparedSampleRate = sampleRate;
         analyzer.prepare (sampleRate);
@@ -955,11 +963,16 @@ void LudensScopeEditor::timerCallback()
         prepareScopeBuffer (sampleRate);
         oscilloscopeView.setSampleRate (sampleRate);
 
-        // Cached reference audio is at the old rate; reload it.
-        processor.dropReferenceAudioCaches();
+        // A reference loaded before the host reported its rate may have been
+        // prepared with the 48 kHz fallback. Reload it once when the first real
+        // rate arrives; later rate changes drop every slot cache as before.
+        if (rateKnown || processor.hasReferenceAudio())
+        {
+            processor.dropReferenceAudioCaches();
 
-        if (processor.getReferenceSettings().valid)
-            applyReferenceSettings();
+            if (processor.getReferenceSettings().valid)
+                applyReferenceSettings();
+        }
     }
 
     const int numRead = processor.readSamples (readLeft.data(), readRight.data(), readChunk);
@@ -3299,11 +3312,11 @@ void LudensScopeEditor::applyReferenceSettings()
         pendingReferencePosition = reference.position;
         loadReferenceFile (file);
     }
-    else
+    else if (! processor.hasReferenceAudio())
     {
-        if (processor.hasReferenceAudio())
-            processor.unloadReferenceAudio();
-
+        // Nothing cached and the file cannot be opened right now. Keep the slot
+        // as it is: the curve stays on screen and the file usually comes back.
+        // Only an explicit RESET or another reference load drops the slot.
     }
 }
 

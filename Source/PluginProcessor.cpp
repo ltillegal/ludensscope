@@ -1198,7 +1198,10 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
         const bool sameActivePath =
             slots[(size_t) newActive].path == referenceSlots[(size_t) oldActive].path;
 
-        if (! sameActivePath)
+        // An empty path in the incoming state means the state was saved before
+        // a reference was loaded. Dropping the live one there loses a file the
+        // user is looking at, so only an explicit, different path unloads.
+        if (! sameActivePath && slots[(size_t) newActive].path.isNotEmpty())
             unloadReferenceAudio();
 
         referenceSlots = slots;
@@ -1223,7 +1226,7 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
         const int oldActive = activeReferenceSlot.load();
         const bool samePath = slot.path == referenceSlots[(size_t) oldActive].path;
 
-        if (! samePath)
+        if (! samePath && slot.path.isNotEmpty())
             unloadReferenceAudio();
 
         referenceSlots[(size_t) oldActive] = slot;

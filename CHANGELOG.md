@@ -19,6 +19,11 @@
   reference.
 - `RESET` clears the loaded reference and its active slot in `REF` mode; in
   `ORIG` it keeps the reference. The cleared state is persisted.
+- A loaded reference survives editor state restore and older/empty project
+  state. Sample-rate changes clear the audio cache of every slot, so A-D are
+  reloaded at the new rate; the first real host rate also refreshes a
+  reference prepared with the 48 kHz fallback. If the file is temporarily
+  unavailable, the slot keeps its path and curve.
 - The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
