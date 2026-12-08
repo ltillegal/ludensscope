@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.29
+## 1.3.30
 
 - A loaded reference no longer disappears when the editor restores persisted
   UI state, or when an older/empty project state arrives without a reference.
