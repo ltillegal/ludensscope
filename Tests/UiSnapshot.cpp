@@ -1750,6 +1750,42 @@ int main (int argc, char** argv)
     std::printf ("reference continuous playback: %.3f s (%s)\n",
                  wrappedPosition, continuousOk ? "ok" : "FAIL");
 
+    // Rate changes drop every slot's cached audio, not just the active one.
+    // The path/curve must survive so the slot can be reloaded on the next visit.
+    bool slotCacheCleared = false;
+
+    {
+        LudensScopeProcessor cacheProbe;
+        cacheProbe.setPlayConfigDetails (2, 2, 48000.0, 512);
+        cacheProbe.prepareToPlay (48000.0, 512);
+
+        std::array<float, 512> curve {};
+        curve.fill (-30.0f);
+        const auto makeAudio = []
+        {
+            auto audio = std::make_unique<juce::AudioBuffer<float>> (2, 4800);
+            audio->clear();
+            return audio;
+        };
+
+        cacheProbe.setReferenceAudio (makeAudio(), -20.0f);
+        cacheProbe.setReferenceCurveInfo ("A.wav", curve.data(), true);
+        cacheProbe.switchReferenceSlot (1);
+        cacheProbe.setReferenceAudio (makeAudio(), -20.0f);
+        cacheProbe.setReferenceCurveInfo ("B.wav", curve.data(), true);
+        cacheProbe.switchReferenceSlot (0);
+
+        cacheProbe.dropReferenceAudioCaches();
+        cacheProbe.switchReferenceSlot (1);
+
+        slotCacheCleared = ! cacheProbe.hasReferenceAudio()
+                        && cacheProbe.getReferenceSettings().valid
+                        && cacheProbe.getReferenceSettings().path == "B.wav";
+    }
+
+    std::printf ("reference slot cache clear: %s\n",
+                 slotCacheCleared ? "ok" : "FAIL");
+
 
     // Band solo: the 1 kHz tone should pass a 500-2000 Hz solo, 100 Hz cut.
     processor.setReferencePlaying (false);
@@ -1891,7 +1927,7 @@ int main (int argc, char** argv)
            && viewPersisted && presetOk && slotsOk && slotBLoaded && soloOk && loopOk && waveformOk
            && refNoAutoPlay && playPauseOk && stopKeepsPositionOk && mirrorTransportOk
            && origKeepsPlayingOk && refRestoresAudibleOk && loopClearOk && continuousOk
-           && resetDropsReference
+           && resetDropsReference && slotCacheCleared
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
            && licenceOk && activationOk
            && liteLayoutOk ? 0 : 1;

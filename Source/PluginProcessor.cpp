@@ -490,6 +490,10 @@ void LudensScopeProcessor::unloadReferenceAudio() noexcept
 
 void LudensScopeProcessor::dropReferenceAudioCaches()
 {
+    // The audio is prepared at the session rate, so after a rate change every
+    // slot cache has to be re-read from the file. Only the audio is dropped:
+    // path, curve, LUFS and loop stay, so a temporarily unavailable file still
+    // leaves the reference visible and can be reloaded on the next slot visit.
     syncActiveReferenceSlot();
 
     {
@@ -1172,7 +1176,10 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
         const bool sameActivePath =
             slots[(size_t) newActive].path == referenceSlots[(size_t) oldActive].path;
 
-        if (! sameActivePath)
+        // An empty path in the incoming state means the state was saved before
+        // a reference was loaded. Dropping the live one there loses a file the
+        // user is looking at, so only an explicit, different path unloads.
+        if (! sameActivePath && slots[(size_t) newActive].path.isNotEmpty())
             unloadReferenceAudio();
 
         referenceSlots = slots;
@@ -1197,7 +1204,7 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
         const int oldActive = activeReferenceSlot.load();
         const bool samePath = slot.path == referenceSlots[(size_t) oldActive].path;
 
-        if (! samePath)
+        if (! samePath && slot.path.isNotEmpty())
             unloadReferenceAudio();
 
         referenceSlots[(size_t) oldActive] = slot;
