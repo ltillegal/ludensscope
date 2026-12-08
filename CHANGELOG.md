@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.29
+
+- A loaded reference no longer disappears when the editor restores persisted
+  UI state, or when an older/empty project state arrives without a reference.
+- If a reference file is temporarily unavailable, its slot keeps the path and
+  curve instead of unloading the reference; the audio is re-read when possible.
+- A sample-rate change drops the audio cache of every reference slot, not just
+  the active one, so switching slots reloads them at the new rate. The first
+  real host rate also reloads a reference prepared with the 48 kHz fallback.
+- Everything else is unchanged from 1.3.28.
+
+
 ## 1.3.28
 
 - `RESET` now clears the loaded reference file and its active slot when the
