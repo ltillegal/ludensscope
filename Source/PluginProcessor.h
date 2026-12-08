@@ -234,6 +234,7 @@ public:
         int genreSleeveParts = 3;
         int genreSleeveRange = 2;
         int genreSleeveSlope = 0;
+        int genreSleeveAnchor = 0; // 0 = auto, 1 = REF, 2 = MIX
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

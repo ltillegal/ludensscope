@@ -32,6 +32,7 @@ public:
     {
         std::copy (levelsDb, levelsDb + numBins, levels.begin());
         std::copy (peaksDb,  peaksDb  + numBins, peaks.begin());
+        updateLiveSleeveAnchor();
     }
 
     void setReference (const float* referenceDb, bool active,
@@ -186,13 +187,14 @@ public:
     // its centre line; both parts can be switched off from the right-click
     // panel.
     void setGenreSleeve (bool enabled, bool corridor, bool median,
-                         int rangeIndex, int slopeIndex) noexcept
+                         int rangeIndex, int slopeIndex, int anchorIndex = 0) noexcept
     {
         sleeveEnabled = enabled;
         sleeveCorridor = corridor;
         sleeveMedian = median;
         sleeveRangeIndex = genresleeve::clampRange (rangeIndex);
         sleeveSlopeIndex = genresleeve::clampSlope (slopeIndex);
+        sleeveAnchorIndex = juce::jlimit (0, 2, anchorIndex);
         repaint();
     }
 
@@ -1527,11 +1529,52 @@ private:
             drawRow ("REF", theme::text, true);
     }
 
-    // Static genre sleeve: the calibrated profile shape, anchored at a fixed
-    // level (the 100 Hz - 10 kHz median sits at -20 dBFS) so it does not drift
-    // with the mix. RANGE shifts that anchor, SLOPE tilts the sleeve around
-    // 1 kHz. The band is the p10-p90 corridor, the line its median; either part
-    // can be hidden from the right-click panel.
+    // Mean of a display curve over 100 Hz - 10 kHz. The REF and the sleeve
+    // share this statistic, so the sleeve sits exactly on the REF's level.
+    float medianCurveDb (const std::array<float, numBins>& data) const noexcept
+    {
+        double sum = 0.0;
+        int count = 0;
+
+        for (int i = 0; i < numBins; ++i)
+        {
+            const float hz = genresleeve::binFrequency (i, numBins);
+
+            if (hz < genresleeve::anchorLowHz || hz > genresleeve::anchorHighHz)
+                continue;
+
+            sum += data[(size_t) i];
+            ++count;
+        }
+
+        return count > 0 ? (float) (sum / (double) count) : -20.0f;
+    }
+
+    // Live placement without a REF: follow the mix, but slowly, so the sleeve
+    // stays a stable target instead of dancing with the display ballistics.
+    void updateLiveSleeveAnchor() noexcept
+    {
+        const float median = medianCurveDb (levels);
+
+        if (median < -75.0f)
+            return;
+
+        if (! sleeveAnchorReady)
+        {
+            sleeveAnchorDb = median;
+            sleeveAnchorReady = true;
+            return;
+        }
+
+        sleeveAnchorDb += 0.08f * (median - sleeveAnchorDb);
+    }
+
+    // Genre sleeve: the calibrated profile shape, converted to the display's
+    // per-bin domain and anchored on the loaded REF (or the live average), so
+    // the level matches the material while the shape stays the genre's. RANGE
+    // trims the anchor, SLOPE tilts the sleeve around 1 kHz. The band is the
+    // p10-p90 corridor, the line its median; either part can be hidden from the
+    // right-click panel.
     template <typename XFor, typename YFor>
     void drawGenreSleeve (juce::Graphics& g, juce::Rectangle<float> plot,
                           XFor&& xFor, YFor&& yFor, bool outlinePass)
@@ -1546,7 +1589,12 @@ private:
         if (gp == nullptr)
             return;
 
-        const float anchor = genresleeve::anchorDb (*gp);
+        // The sleeve sits on the material: the loaded REF when there is one,
+        // otherwise a slow average of the live curve. ANCHOR overrides the
+        // source; the shape stays the genre profile and RANGE trims the level.
+        const bool useReference = hasReference && sleeveAnchorIndex != 2;
+        const float target = useReference ? medianCurveDb (reference) : sleeveAnchorDb;
+        const float anchor = target - genresleeve::profileMeanDb (*gp);
 
         // Draw the full calibrated profile range, not a shortened middle:
         // a curve that stops at 16 kHz reads as broken in a 20 kHz plot.
@@ -1563,7 +1611,8 @@ private:
         const auto sleeveDb = [&] (float fraction, const std::array<float, numBins>& curve)
         {
             const float hz = frequencyForFraction (fraction);
-            return levelAt (curve, fraction) + anchor
+            return levelAt (curve, fraction)
+                 + genresleeve::bandToDisplayDb (hz) + anchor
                  + genresleeve::gainDb (sleeveRangeIndex, sleeveSlopeIndex, hz);
         };
 
@@ -1767,6 +1816,9 @@ private:
     bool sleeveEnabled = true;
     bool sleeveCorridor = true;
     bool sleeveMedian = true;
+    float sleeveAnchorDb = -20.0f;
+    bool sleeveAnchorReady = false;
+    int sleeveAnchorIndex = 0;
     int sleeveRangeIndex = genresleeve::defaultRangeIndex;
     int sleeveSlopeIndex = genresleeve::defaultSlopeIndex;
 

@@ -2216,6 +2216,7 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     genreSleeveMedian = (settings.genreSleeveParts & 2) != 0;
     genreSleeveRangeIndex = genresleeve::clampRange (settings.genreSleeveRange);
     genreSleeveSlopeIndex = genresleeve::clampSlope (settings.genreSleeveSlope);
+    genreSleeveAnchorIndex = juce::jlimit (0, 2, settings.genreSleeveAnchor);
 
     applyGenreVisibility();
 
@@ -2320,6 +2321,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.genreSleeveParts = (genreSleeveCorridor ? 1 : 0) | (genreSleeveMedian ? 2 : 0);
     settings.genreSleeveRange = genreSleeveRangeIndex;
     settings.genreSleeveSlope = genreSleeveSlopeIndex;
+    settings.genreSleeveAnchor = genreSleeveAnchorIndex;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 
@@ -2967,7 +2969,7 @@ void LudensScopeEditor::applyGenreSleeveSettings()
 {
     spectrumView.setGenreSleeve (genreSleeveEnabled, genreSleeveCorridor,
                                  genreSleeveMedian, genreSleeveRangeIndex,
-                                 genreSleeveSlopeIndex);
+                                 genreSleeveSlopeIndex, genreSleeveAnchorIndex);
 }
 
 void LudensScopeEditor::cycleGenre (int delta)
@@ -2994,6 +2996,7 @@ void LudensScopeEditor::resetGenreSleeveSettings()
     genreSleeveMedian = true;
     genreSleeveRangeIndex = genresleeve::defaultRangeIndex;
     genreSleeveSlopeIndex = genresleeve::defaultSlopeIndex;
+    genreSleeveAnchorIndex = 0;
 
     applyGenreSleeveSettings();
 
@@ -3001,7 +3004,7 @@ void LudensScopeEditor::resetGenreSleeveSettings()
     {
         genreSleevePanel->setValues ({ genreSleeveEnabled, genreSleeveCorridor,
                                        genreSleeveMedian, genreSleeveRangeIndex,
-                                       genreSleeveSlopeIndex });
+                                       genreSleeveSlopeIndex, genreSleeveAnchorIndex });
     }
 
     saveViewSettings();
@@ -3025,7 +3028,8 @@ void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
     auto panel = std::make_unique<GenreSleevePanel>();
     panel->setSize (size.x, size.y);
     panel->setValues ({ genreSleeveEnabled, genreSleeveCorridor, genreSleeveMedian,
-                        genreSleeveRangeIndex, genreSleeveSlopeIndex });
+                        genreSleeveRangeIndex, genreSleeveSlopeIndex,
+                        genreSleeveAnchorIndex });
 
     panel->onChange = [this] (const GenreSleevePanel::Values& values)
     {
@@ -3034,6 +3038,7 @@ void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
         genreSleeveMedian = values.median;
         genreSleeveRangeIndex = values.rangeIndex;
         genreSleeveSlopeIndex = values.slopeIndex;
+        genreSleeveAnchorIndex = values.anchorIndex;
 
         applyGenreSleeveSettings();
         saveViewSettings();
@@ -3192,8 +3197,12 @@ void LudensScopeEditor::updateMatchSuggestions()
 
                 if (genre != nullptr)
                 {
-                    lowSum += (double) genre->low[(size_t) i] + (double) genreAnchor;
-                    highSum += (double) genre->high[(size_t) i] + (double) genreAnchor;
+                    // The profile is band power; the mix is per-bin display
+                    // levels. The same -3 dB/oct conversion the sleeve uses
+                    // keeps the comparison in one domain.
+                    const double correction = (double) genresleeve::bandToDisplayDb ((float) hz);
+                    lowSum += (double) genre->low[(size_t) i] + correction + (double) genreAnchor;
+                    highSum += (double) genre->high[(size_t) i] + correction + (double) genreAnchor;
                 }
                 else
                 {

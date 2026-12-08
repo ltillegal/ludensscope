@@ -143,12 +143,15 @@ cmake --build --preset dev -j$(nproc)
    In the fullscreen FFT, `OPTIONS → Experimental → Genres` adds a centred
    genre chip: the arrows cycle the profiles, the name opens the list (`Off`
    plus the profiles; the six metal profiles live under `METAL`). Selecting a
-   profile draws the static amber sleeve - the p10-p90 corridor and its median,
-   placed once from the genre calibration and not chasing the mix - over
-   25 Hz - 20 kHz. Right-click in the plot or on the chip opens `GENRE SLEEVE`:
-   sleeve on/off, corridor and median separately, `RANGE` shift, `SLOPE` tilt
-   around 1 kHz, and reset. The chip and the sleeve exist only in the
-   fullscreen FFT, and only in PRO; leaving fullscreen keeps the selection. In
+   profile draws the amber sleeve - the p10-p90 corridor and its median - over
+   25 Hz - 20 kHz. Its shape is the calibrated genre profile and stays fixed,
+   while its level sits on the loaded REF track when there is one (otherwise on
+   a slow average of the live curve), so the sleeve is compared with the
+   material instead of floating at an arbitrary level. Right-click in the plot
+   or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
+   separately, `ANCHOR` (Auto / REF / MIX), `RANGE` shift, `SLOPE` tilt around
+   1 kHz, and reset. The chip and the sleeve exist only in the fullscreen FFT,
+   and only in PRO; leaving fullscreen keeps the selection. In
    Lite the chip is hidden - GENRES is a PRO feature. With a reference loaded,
    a small legend in the plot's top-right corner names LIVE / GENRE / REF.
    The `SNAP` button in the right rail cycles the snapshot slots A-D.

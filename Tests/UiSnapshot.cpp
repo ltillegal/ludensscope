@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -585,7 +586,6 @@ namespace
                 continue;
             }
 
-            const float anchor = genresleeve::anchorDb (*profile);
             double sum = 0.0;
             int count = 0;
 
@@ -606,10 +606,30 @@ namespace
                 continue;
             }
 
-            const float placed = (float) (sum / (double) count) + anchor;
-            ok = ok && std::abs (placed - genresleeve::anchorTargetDb) < 0.01f;
+            const float mean = (float) (sum / (double) count);
+            ok = ok && std::abs (genresleeve::profileMeanDb (*profile) - mean) < 1.0e-3f;
             ++profilesChecked;
         }
+
+        // The band-to-display conversion is -3 dB/oct around 1 kHz and its mean
+        // over 100 Hz - 10 kHz is zero, which keeps the anchor statistic valid.
+        double correctionSum = 0.0;
+        int correctionCount = 0;
+
+        for (int bin = 0; bin < 512; ++bin)
+        {
+            const float hz = genresleeve::binFrequency (bin);
+
+            if (hz < genresleeve::anchorLowHz || hz > genresleeve::anchorHighHz)
+                continue;
+
+            correctionSum += genresleeve::bandToDisplayDb (hz);
+            ++correctionCount;
+        }
+
+        const float correctionMean = correctionCount > 0
+                                         ? (float) (correctionSum / (double) correctionCount)
+                                         : 1.0f;
 
         const float pivot = genresleeve::gainDb (genresleeve::defaultRangeIndex, 0, 1000.0f);
         const float range6 = genresleeve::gainDb (3, 0, 440.0f);
@@ -617,6 +637,10 @@ namespace
         const float tiltedPivot = genresleeve::gainDb (2, 4, 1000.0f);
 
         ok = ok && profilesChecked == genreprofiles::count()
+                && std::abs (genresleeve::bandToDisplayDb (1000.0f)) < 1.0e-4f
+                && std::abs (genresleeve::bandToDisplayDb (100.0f) - 10.0f) < 1.0e-3f
+                && std::abs (genresleeve::bandToDisplayDb (10000.0f) + 10.0f) < 1.0e-3f
+                && std::abs (correctionMean) < 0.05f
                 && std::abs (pivot) < 1.0e-4f
                 && std::abs (range6 - 6.0f) < 1.0e-4f
                 && std::abs (tilt3 + 3.0f * std::log2 (10.0f)) < 1.0e-3f
@@ -682,8 +706,21 @@ int main (int argc, char** argv)
     // a real waveform envelope, not the flat band of a continuous sine.
     juce::File displayReferenceFile (juce::File::getSpecialLocation (juce::File::tempDirectory)
                                          .getChildFile ("ludensscope-reference-display.wav"));
-    displayReferenceFile.deleteFile();
 
+    // `LUDENSCOPE_REF_PREVIEW=/path/track.flac` renders the previews against a
+    // real master instead of the synthetic loop. Used when calibrating the
+    // genre sleeve against the user's own references; CI runs without it.
+    const char* previewRefPath = std::getenv ("LUDENSCOPE_REF_PREVIEW");
+    const juce::File previewReference (previewRefPath != nullptr
+                                           ? juce::String::fromUTF8 (previewRefPath)
+                                           : juce::String());
+
+    if (previewReference.existsAsFile())
+        displayReferenceFile = previewReference;
+    else
+        displayReferenceFile.deleteFile();
+
+    if (! previewReference.existsAsFile())
     {
         juce::WavAudioFormat wavFormat;
         std::unique_ptr<juce::OutputStream> displayStream =
@@ -1296,8 +1333,8 @@ int main (int argc, char** argv)
         scopeEditor->setGenreSleeveForTesting (true, true, true, 2, 0);
         scopeEditor->setRangeForTesting (20.0f, 20000.0f);
 
-        std::printf ("genre sleeve anchor (HOUSE): %.1f dB\n",
-                     genresleeve::anchorDb (*genreprofiles::all[6]));
+        std::printf ("genre sleeve profile mean (HOUSE): %.1f dB\n",
+                     genresleeve::profileMeanDb (*genreprofiles::all[6]));
 
         const auto genreImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
         const auto genreFile = juce::File::getCurrentWorkingDirectory()
@@ -1748,6 +1785,7 @@ int main (int argc, char** argv)
     testView.genreSleeveParts = 1;
     testView.genreSleeveRange = 3;
     testView.genreSleeveSlope = 4;
+    testView.genreSleeveAnchor = 2;
     testView.fullscreenReference = 0;
     testView.matchSource = 1;
     testView.spanIndex = 2;
@@ -1785,7 +1823,8 @@ int main (int argc, char** argv)
                               && restoredView.genreSleeve == 0
                               && restoredView.genreSleeveParts == 1
                               && restoredView.genreSleeveRange == 3
-                              && restoredView.genreSleeveSlope == 4;
+                              && restoredView.genreSleeveSlope == 4
+                              && restoredView.genreSleeveAnchor == 2;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1

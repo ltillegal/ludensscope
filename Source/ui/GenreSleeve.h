@@ -7,19 +7,19 @@
 
 #include "GenreProfiles.h"
 
-// Geometry and shaping for the static genre sleeve.
+// Geometry and shaping for the genre sleeve.
 //
-// The genre profiles are calibrated shapes, not absolute levels: each median
-// curve is normalised across the measured set. The sleeve is anchored the same
-// way for every genre - its 100 Hz - 10 kHz median sits at anchorTargetDb on
-// the plot - so the shape can be compared against the live curve without the
-// sleeve drifting with the mix. RANGE shifts that anchor, SLOPE tilts the
+// The profiles are calibrated shapes, not absolute levels: each median curve is
+// normalised across the measured set, and it describes third-octave band
+// power. The sleeve converts that to the per-bin display domain and anchors its
+// 100 Hz - 10 kHz median to the material (the loaded REF, or a slow average of
+// the live curve), so the shape is what the profile says while the level is
+// comparable with what is on screen. RANGE trims the anchor, SLOPE tilts the
 // sleeve around 1 kHz.
 namespace genresleeve
 {
     inline constexpr float minFrequency = 20.0f;
     inline constexpr float maxFrequency = 20000.0f;
-    inline constexpr float anchorTargetDb = -20.0f;
     inline constexpr float anchorLowHz = 100.0f;
     inline constexpr float anchorHighHz = 10000.0f;
     inline constexpr float tiltPivotHz = 1000.0f;
@@ -37,9 +37,20 @@ namespace genresleeve
         return minFrequency * std::pow (maxFrequency / minFrequency, t);
     }
 
-    // Vertical offset that puts the profile's 100 Hz - 10 kHz average on the
-    // fixed target line. Independent of the live spectrum on purpose.
-    inline float anchorDb (const GenreProfile& profile, int bins = 512) noexcept
+    // The profiles describe third-octave band power, while the display draws
+    // per-bin levels and the REF curve is per-bin as well. A third-octave band
+    // grows with frequency, an FFT bin does not, so converting band power to
+    // the display domain subtracts 10*log10(f): a -3 dB/oct slope. Without it
+    // the sleeve is ~20 dB too flat between 100 Hz and 10 kHz.
+    inline float bandToDisplayDb (float hz) noexcept
+    {
+        return hz <= 0.0f ? 0.0f : -10.0f * std::log10 (hz / tiltPivotHz);
+    }
+
+    // Mean of the profile's median over 100 Hz - 10 kHz. The correction above
+    // averages to zero over that range (its geometric centre is 1 kHz), so the
+    // same mean anchors the converted curve.
+    inline float profileMeanDb (const GenreProfile& profile, int bins = 512) noexcept
     {
         double sum = 0.0;
         int count = 0;
@@ -58,7 +69,7 @@ namespace genresleeve
         if (count == 0)
             return 0.0f;
 
-        return anchorTargetDb - (float) (sum / (double) count);
+        return (float) (sum / (double) count);
     }
 
     inline int clampRange (int index) noexcept

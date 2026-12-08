@@ -132,13 +132,14 @@ public:
     }
 
     void setGenreSleeveForTesting (bool enabled, bool corridor, bool median,
-                                   int rangeIndex, int slopeIndex)
+                                   int rangeIndex, int slopeIndex, int anchorIndex = 0)
     {
         genreSleeveEnabled = enabled;
         genreSleeveCorridor = corridor;
         genreSleeveMedian = median;
         genreSleeveRangeIndex = rangeIndex;
         genreSleeveSlopeIndex = slopeIndex;
+        genreSleeveAnchorIndex = anchorIndex;
         applyGenreSleeveSettings();
         repaint();
     }
@@ -340,6 +341,7 @@ private:
     bool genreSleeveMedian = true;
     int genreSleeveRangeIndex = genresleeve::defaultRangeIndex;
     int genreSleeveSlopeIndex = genresleeve::defaultSlopeIndex;
+    int genreSleeveAnchorIndex = 0;
     std::unique_ptr<GenreSleevePanel> genreSleevePanel;
     std::unique_ptr<GenreSleeveDismissLayer> genreSleeveDismissLayer;
     bool hasReferenceBand = false;

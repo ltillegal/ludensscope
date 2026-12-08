@@ -150,7 +150,7 @@ namespace
             if (version >= 21 && ! reader.skip (4)) // experimental GENRES
                 return false;
 
-            if (version >= 22 && ! reader.skip (16)) // static sleeve display
+            if (version >= 22 && ! reader.skip (20)) // static sleeve display
                 return false;
         }
 
@@ -1009,6 +1009,7 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.genreSleeveParts);
     stream.writeInt (viewSettingsValue.genreSleeveRange);
     stream.writeInt (viewSettingsValue.genreSleeveSlope);
+    stream.writeInt (viewSettingsValue.genreSleeveAnchor);
 
     syncActiveReferenceSlot();
 
@@ -1177,6 +1178,7 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
             view.genreSleeveParts = juce::jlimit (0, 3, stream.readInt());
             view.genreSleeveRange = juce::jlimit (0, 4, stream.readInt());
             view.genreSleeveSlope = juce::jlimit (0, 4, stream.readInt());
+            view.genreSleeveAnchor = juce::jlimit (0, 2, stream.readInt());
         }
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2

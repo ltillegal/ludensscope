@@ -8,13 +8,16 @@
 - Update notes join wrapped Markdown lines; Linux updates pick the exact
   `linux.deb` / `linux-arm64.deb` asset.
 - `GENRES` is a fullscreen-FFT experiment (`OPTIONS -> Experimental ->
-  Genres`): a centred `< HOUSE >` chip cycles the 18 profiles, the name opens
-  the list, and a static sleeve (the p10-p90 corridor plus its median) is
-  placed once from the genre calibration instead of chasing the mix.
-  Right-click in the plot or on the chip opens `GENRE SLEEVE`: sleeve on/off,
-  corridor and median separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and
-  reset. `SNAP` replaced the rail `GENRES` button and cycles snapshot slots A-D
-  with per-slot indicators.
+  Genres`): a centred `< HOUSE >` chip cycles the 18 profiles and the name
+  opens the list. The sleeve (p10-p90 corridor plus its median) keeps the
+  genre's shape while sitting on the loaded REF track, or on a slow average of
+  the live curve when no REF is loaded. Profiles are band power, so they are
+  converted to the display's per-bin domain (-3 dB/oct); without that the
+  sleeve sat ~20 dB too flat between 100 Hz and 10 kHz. Right-click in the plot
+  or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
+  separately, `ANCHOR` (Auto / REF / MIX), `RANGE` shift, `SLOPE` tilt around
+  1 kHz and reset. `SNAP` replaced the rail `GENRES` button and cycles snapshot
+  slots A-D with per-slot indicators.
 - Reference transport: `PLAY` is play/pause and runs continuously until
   `STOP`; `STOP` keeps the position. Switching to `ORIG` mutes the reference
   but keeps its transport running; `REF` makes it audible again. Selecting
