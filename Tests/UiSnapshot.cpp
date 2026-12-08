@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "report/ReportPdf.h"
 #include "ui/CurvePresets.h"
+#include "ui/GenreSleeve.h"
 #include "dsp/ReferenceAnalysis.h"
 #include "PluginProcessor.h"
 
@@ -567,6 +568,69 @@ namespace
         return ok;
     }
 }
+
+
+    bool testGenreSleeve()
+    {
+        bool ok = true;
+        int profilesChecked = 0;
+
+        for (int i = 0; i < genreprofiles::count(); ++i)
+        {
+            const auto* profile = genreprofiles::all[i];
+
+            if (profile == nullptr)
+            {
+                ok = false;
+                continue;
+            }
+
+            const float anchor = genresleeve::anchorDb (*profile);
+            double sum = 0.0;
+            int count = 0;
+
+            for (int bin = 0; bin < 512; ++bin)
+            {
+                const float hz = genresleeve::binFrequency (bin);
+
+                if (hz < genresleeve::anchorLowHz || hz > genresleeve::anchorHighHz)
+                    continue;
+
+                sum += profile->median[(size_t) bin];
+                ++count;
+            }
+
+            if (count <= 0)
+            {
+                ok = false;
+                continue;
+            }
+
+            const float placed = (float) (sum / (double) count) + anchor;
+            ok = ok && std::abs (placed - genresleeve::anchorTargetDb) < 0.01f;
+            ++profilesChecked;
+        }
+
+        const float pivot = genresleeve::gainDb (genresleeve::defaultRangeIndex, 0, 1000.0f);
+        const float range6 = genresleeve::gainDb (3, 0, 440.0f);
+        const float tilt3 = genresleeve::gainDb (genresleeve::defaultRangeIndex, 2, 10000.0f);
+        const float tiltedPivot = genresleeve::gainDb (2, 4, 1000.0f);
+
+        ok = ok && profilesChecked == genreprofiles::count()
+                && std::abs (pivot) < 1.0e-4f
+                && std::abs (range6 - 6.0f) < 1.0e-4f
+                && std::abs (tilt3 + 3.0f * std::log2 (10.0f)) < 1.0e-3f
+                && std::abs (tiltedPivot) < 1.0e-4f;
+
+        // Out-of-range indices clamp instead of indexing past the tables.
+        ok = ok && genresleeve::clampRange (-5) == genresleeve::defaultRangeIndex
+                && genresleeve::clampRange (99) == 4
+                && genresleeve::clampSlope (-1) == genresleeve::defaultSlopeIndex
+                && genresleeve::clampSlope (99) == 4;
+
+        std::printf ("genre sleeve: %s\n", ok ? "ok" : "FAIL");
+        return ok;
+    }
 
 int main (int argc, char** argv)
 {
@@ -1210,6 +1274,75 @@ int main (int argc, char** argv)
                      image.getWidth(), image.getHeight());
     }
 
+    // GENRES: the static sleeve and its right-click panel, fullscreen only.
+    bool genreUiOk = false;
+
+    if (scopeEditor != nullptr)
+    {
+        scopeEditor->setExperimentalGenresForTesting (true);
+        scopeEditor->setFullscreenForTesting (true);
+
+        const int genreCount = genreprofiles::count();
+        scopeEditor->selectGenreForTesting (0);
+        scopeEditor->cycleGenreForTesting (-1);
+        const bool cycleWrapsBack = scopeEditor->genreProfileForTesting() == genreCount - 1;
+        scopeEditor->cycleGenreForTesting (1);
+        const bool cycleWrapsForward = scopeEditor->genreProfileForTesting() == 0;
+
+        bool panelOpens = false;
+        bool panelHiddenOutsideFullscreen = false;
+
+        scopeEditor->selectGenreForTesting (6); // HOUSE
+        scopeEditor->setGenreSleeveForTesting (true, true, true, 2, 0);
+        scopeEditor->setRangeForTesting (20.0f, 20000.0f);
+
+        std::printf ("genre sleeve anchor (HOUSE): %.1f dB\n",
+                     genresleeve::anchorDb (*genreprofiles::all[6]));
+
+        const auto genreImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        const auto genreFile = juce::File::getCurrentWorkingDirectory()
+                                   .getChildFile ("docs/ui-preview-1.5-genres.png");
+        genreFile.getParentDirectory().createDirectory();
+        genreFile.deleteFile();
+
+        if (auto genreStream = std::unique_ptr<juce::FileOutputStream> (genreFile.createOutputStream()))
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream (genreImage, *genreStream);
+            std::printf ("wrote %s (%dx%d)\n", genreFile.getFullPathName().toRawUTF8(),
+                         genreImage.getWidth(), genreImage.getHeight());
+        }
+
+        scopeEditor->openGenreSleevePanelForTesting();
+        panelOpens = scopeEditor->isGenreSleevePanelOpen();
+
+        const auto panelImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+        const auto panelFile = juce::File::getCurrentWorkingDirectory()
+                                   .getChildFile ("docs/ui-preview-1.5-genres-panel.png");
+        panelFile.deleteFile();
+
+        if (auto panelStream = std::unique_ptr<juce::FileOutputStream> (panelFile.createOutputStream()))
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream (panelImage, *panelStream);
+            std::printf ("wrote %s (%dx%d)\n", panelFile.getFullPathName().toRawUTF8(),
+                         panelImage.getWidth(), panelImage.getHeight());
+        }
+
+        scopeEditor->closeGenreSleevePanelForTesting();
+        scopeEditor->setFullscreenForTesting (false);
+
+        // The panel (and the chip) must not exist outside the fullscreen FFT.
+        scopeEditor->openGenreSleevePanelForTesting();
+        panelHiddenOutsideFullscreen = ! scopeEditor->isGenreSleevePanelOpen();
+
+        scopeEditor->setExperimentalGenresForTesting (false);
+
+        genreUiOk = cycleWrapsBack && cycleWrapsForward
+                 && panelOpens && panelHiddenOutsideFullscreen;
+        std::printf ("genre chip and panel: %s\n", genreUiOk ? "ok" : "FAIL");
+    }
+
     // REF selected but stopped: the strip must show the explicit "REF READY"
     // hint instead of looking like the analysis already switched.
     if (scopeEditor != nullptr)
@@ -1611,6 +1744,10 @@ int main (int argc, char** argv)
     testView.uiScalePercent = 125;
     testView.genreProfile = 5;
     testView.experimentalGenres = 1;
+    testView.genreSleeve = 0;
+    testView.genreSleeveParts = 1;
+    testView.genreSleeveRange = 3;
+    testView.genreSleeveSlope = 4;
     testView.fullscreenReference = 0;
     testView.matchSource = 1;
     testView.spanIndex = 2;
@@ -1644,7 +1781,11 @@ int main (int argc, char** argv)
     const bool genrePersisted = restoredView.genreProfile == 5
                               && restoredView.experimentalGenres == 1
                               && restoredView.fullscreenReference == 0
-                              && restoredView.matchSource == 1;
+                              && restoredView.matchSource == 1
+                              && restoredView.genreSleeve == 0
+                              && restoredView.genreSleeveParts == 1
+                              && restoredView.genreSleeveRange == 3
+                              && restoredView.genreSleeveSlope == 4;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1
@@ -2011,6 +2152,7 @@ int main (int argc, char** argv)
     }
     LudensScopeLicence::setTestingUnlock (true);
 
+    const bool genreSleeveOk = testGenreSleeve();
     const bool licenceOk = testLicence();
     const bool activationOk = testMachineActivation();
     const bool liteLayoutOk = testLiteLayout (argc > 1);
@@ -2025,6 +2167,7 @@ int main (int argc, char** argv)
            && slotCacheCleared
            && resetDropsReference
            && vuFreezeOk && vuSparseOk && vuIdleOk && vuLayoutOk && snapCycleOk
+           && genreSleeveOk && genreUiOk
            && licenceOk && activationOk
            && targetCycleOk && targetGainOk
            && liteLayoutOk ? 0 : 1;

@@ -228,6 +228,12 @@ public:
         int fullscreenReference = 1;
         int matchSource = 0; // 0 = reference file, 1 = genre median
         int experimentalGenres = 0; // opt-in GENRES header/corridor (1.5)
+        // Static genre sleeve display (1.5). Range/slope are indices into
+        // genresleeve::rangeSteps / slopeSteps; parts is two bit flags.
+        int genreSleeve = 1;
+        int genreSleeveParts = 3;
+        int genreSleeveRange = 2;
+        int genreSleeveSlope = 0;
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

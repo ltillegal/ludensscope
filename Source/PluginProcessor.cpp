@@ -7,7 +7,7 @@
 namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
-    constexpr int snapshotVersion = 21;
+    constexpr int snapshotVersion = 22;
 
     // One serialized reference slot is a path, the valid flag, the curve, the
     // LUFS figure and three doubles. Keep this next to the reader so a change in
@@ -148,6 +148,9 @@ namespace
                 return false;
 
             if (version >= 21 && ! reader.skip (4)) // experimental GENRES
+                return false;
+
+            if (version >= 22 && ! reader.skip (16)) // static sleeve display
                 return false;
         }
 
@@ -1002,6 +1005,10 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.fullscreenReference);
     stream.writeInt (viewSettingsValue.matchSource);
     stream.writeInt (viewSettingsValue.experimentalGenres);
+    stream.writeInt (viewSettingsValue.genreSleeve);
+    stream.writeInt (viewSettingsValue.genreSleeveParts);
+    stream.writeInt (viewSettingsValue.genreSleeveRange);
+    stream.writeInt (viewSettingsValue.genreSleeveSlope);
 
     syncActiveReferenceSlot();
 
@@ -1162,6 +1169,14 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
             // Before 21 the corridor had no opt-in. Keep an existing selection
             // visible instead of silently dropping it on the first 1.5 load.
             view.experimentalGenres = 1;
+        }
+
+        if (version >= 22)
+        {
+            view.genreSleeve = stream.readInt() != 0 ? 1 : 0;
+            view.genreSleeveParts = juce::jlimit (0, 3, stream.readInt());
+            view.genreSleeveRange = juce::jlimit (0, 4, stream.readInt());
+            view.genreSleeveSlope = juce::jlimit (0, 4, stream.readInt());
         }
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2

@@ -16,6 +16,7 @@
 #include "dsp/SpectrumAnalyzer.h"
 #include "dsp/StereoFieldAnalyzer.h"
 #include "dsp/TruePeakDetector.h"
+#include "ui/GenreSleevePanel.h"
 #include "ui/MeterPanel.h"
 #include "ui/OscilloscopeView.h"
 #include "ui/SpectrogramView.h"
@@ -117,6 +118,41 @@ public:
 
         applyGenreVisibility();
     }
+
+    void setFullscreenForTesting (bool shouldBeFullscreen)
+    {
+        if (fftExpanded != shouldBeFullscreen)
+            toggleFftExpanded();
+    }
+
+    void selectGenreForTesting (int index)
+    {
+        genreProfileIndex = index;
+        applyGenreVisibility();
+    }
+
+    void setGenreSleeveForTesting (bool enabled, bool corridor, bool median,
+                                   int rangeIndex, int slopeIndex)
+    {
+        genreSleeveEnabled = enabled;
+        genreSleeveCorridor = corridor;
+        genreSleeveMedian = median;
+        genreSleeveRangeIndex = rangeIndex;
+        genreSleeveSlopeIndex = slopeIndex;
+        applyGenreSleeveSettings();
+        repaint();
+    }
+
+    void openGenreSleevePanelForTesting()
+    {
+        showGenreSleevePanel (localPointToGlobal (getLocalBounds().getCentre()));
+    }
+
+    bool isGenreSleevePanelOpen() const noexcept { return genreSleevePanel != nullptr; }
+    void closeGenreSleevePanelForTesting() { closeGenreSleevePanel(); }
+    void setRangeForTesting (float lowHz, float highHz) { applyRange (lowHz, highHz); }
+    void cycleGenreForTesting (int delta) { cycleGenre (delta); }
+    int genreProfileForTesting() const noexcept { return genreProfileIndex; }
    #endif
 
     // User-facing scale change: grows the window when the requested scale does
@@ -198,9 +234,15 @@ private:
     void applyGainStaging();
     void updateMatchSuggestions();
     void applyGenreVisibility();
+    void applyGenreSleeveSettings();
+    void cycleGenre (int delta);
+    void showGenreSleevePanel (juce::Point<int> screenPosition);
+    void closeGenreSleevePanel();
+    void resetGenreSleeveSettings();
     bool genreFeatureEnabled() const noexcept
     {
-        return isFull() && experimentalGenres;
+        // Experimental GENRES lives only in the fullscreen FFT.
+        return isFull() && experimentalGenres && fftExpanded;
     }
 
     void selectSnapshotSlot (int slot);
@@ -293,6 +335,13 @@ private:
     bool showMatch = false;
     int matchSource = 0; // 0 = reference file, 1 = genre median
     bool experimentalGenres = false;
+    bool genreSleeveEnabled = true;
+    bool genreSleeveCorridor = true;
+    bool genreSleeveMedian = true;
+    int genreSleeveRangeIndex = genresleeve::defaultRangeIndex;
+    int genreSleeveSlopeIndex = genresleeve::defaultSlopeIndex;
+    std::unique_ptr<GenreSleevePanel> genreSleevePanel;
+    std::unique_ptr<GenreSleeveDismissLayer> genreSleeveDismissLayer;
     bool hasReferenceBand = false;
     juce::String referenceBandPath;
     std::array<float, SpectrumAnalyzer::numBins> referenceLow {};

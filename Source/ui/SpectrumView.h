@@ -10,6 +10,7 @@
 
 #include "GuidePresets.h"
 #include "GenreProfiles.h"
+#include "GenreSleeve.h"
 #include "Theme.h"
 
 class SpectrumView : public juce::Component,
@@ -180,8 +181,33 @@ public:
 
     int getGenreProfile() const noexcept { return genreIndex; }
 
+    // The static sleeve: a fixed genre target drawn from the profile, anchored
+    // independently of the live spectrum. CORRIDOR is the p10-p90 band, MEDIAN
+    // its centre line; both parts can be switched off from the right-click
+    // panel.
+    void setGenreSleeve (bool enabled, bool corridor, bool median,
+                         int rangeIndex, int slopeIndex) noexcept
+    {
+        sleeveEnabled = enabled;
+        sleeveCorridor = corridor;
+        sleeveMedian = median;
+        sleeveRangeIndex = genresleeve::clampRange (rangeIndex);
+        sleeveSlopeIndex = genresleeve::clampSlope (slopeIndex);
+        repaint();
+    }
+
+    bool isGenreSleeveEnabled() const noexcept { return sleeveEnabled; }
+
     // Absolute genre index chosen from the genre menu.
     std::function<void (int)> onGenreSelect;
+
+    // Arrow click on the centred genre chip: -1 / +1, wrapping around. The
+    // editor owns the selection so it can persist it.
+    std::function<void (int)> onGenreCycle;
+
+    // Right-click in the plot or on the chip: open the sleeve settings panel at
+    // this screen position.
+    std::function<void (juce::Point<int>)> onSleeveSettings;
 
     // The header chip opens the genre menu in place.
     void openGenreMenu (juce::Component* target = nullptr) { showGenreMenu (target); }
@@ -246,7 +272,13 @@ public:
         else if (overGenre)
         {
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
-            setTooltip ("GENRES: choose a genre corridor, or hide it");
+
+            if (genreChipLeftArea.contains (e.position))
+                setTooltip ("Previous genre");
+            else if (genreChipRightArea.contains (e.position))
+                setTooltip ("Next genre");
+            else
+                setTooltip ("GENRES: click for the list, arrows to cycle, right-click for sleeve settings");
         }
         else
         {
@@ -307,8 +339,37 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (genreFeatureEnabled && e.mods.isPopupMenu()
+            && (genreChipArea.contains (e.position) || plotArea().contains (e.position)))
+        {
+            if (onSleeveSettings)
+                onSleeveSettings (e.getScreenPosition());
+
+            return;
+        }
+
         if (genreFeatureEnabled && genreChipArea.contains (e.position))
         {
+            if (genreChipLeftArea.contains (e.position))
+            {
+                if (onGenreCycle)
+                    onGenreCycle (-1);
+                else if (onGenreSelect)
+                    onGenreSelect (genreIndex <= 0 ? genreprofiles::count() - 1 : genreIndex - 1);
+
+                return;
+            }
+
+            if (genreChipRightArea.contains (e.position))
+            {
+                if (onGenreCycle)
+                    onGenreCycle (1);
+                else if (onGenreSelect)
+                    onGenreSelect (genreIndex < 0 ? 0 : genreIndex + 1);
+
+                return;
+            }
+
             showGenreMenu (this);
             return;
         }
@@ -565,7 +626,7 @@ public:
                                                            theme::accent.withAlpha (0.01f), plot.getBottom()));
         g.fillPath (filled);
 
-        drawGenreCorridor (g, plot, xFor, yFor, false);
+        drawGenreSleeve (g, plot, xFor, yFor, false);
 
         g.setColour (theme::accent.withAlpha (0.08f));
         g.strokePath (curve, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved,
@@ -579,7 +640,7 @@ public:
         g.strokePath (curve, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
 
-        drawGenreCorridor (g, plot, xFor, yFor, true);
+        drawGenreSleeve (g, plot, xFor, yFor, true);
 
         juce::Path peakPath;
 
@@ -1168,8 +1229,8 @@ private:
     }
 
     // Hit areas must be valid before the first paint, otherwise the first
-    // click on the GENRES chip is swallowed. The chip takes the old SNAP
-    // letters' place; the A-D slots now live on the rail SNAP button.
+    // click on the GENRES chip is swallowed. The chip is centred like the
+    // genre chips on a reference meter: arrows cycle, the name opens the list.
     void updateSnapshotAreas()
     {
         const auto titleRow = getLocalBounds().toFloat()
@@ -1178,16 +1239,24 @@ private:
         const float s = uiScale;
 
         genreChipArea = {};
+        genreChipLeftArea = {};
+        genreChipRightArea = {};
 
         if (! genreFeatureEnabled)
             return;
 
-        const float chipWidth = 150.0f * s;
-        const float right = titleRow.getRight() - 44.0f * s;
-        genreChipArea = juce::Rectangle<float> (right - chipWidth,
+        const float arrowWidth = 20.0f * s;
+        const float maxWidth = juce::jmax (120.0f * s, titleRow.getWidth() * 0.42f);
+        const float chipWidth = juce::jmin (172.0f * s, maxWidth);
+        const float chipHeight = titleRow.getHeight() - 2.0f * s;
+
+        genreChipArea = juce::Rectangle<float> (titleRow.getCentreX() - chipWidth * 0.5f,
                                                 titleRow.getY() + 1.0f * s,
                                                 chipWidth,
-                                                titleRow.getHeight() - 2.0f * s);
+                                                chipHeight);
+
+        genreChipLeftArea = genreChipArea.withWidth (arrowWidth);
+        genreChipRightArea = genreChipArea.withTrimmedLeft (genreChipArea.getWidth() - arrowWidth);
     }
 
     void drawGenreChip (juce::Graphics& g) const
@@ -1197,33 +1266,63 @@ private:
 
         const float s = uiScale;
         const bool hover = cursorActive && genreChipArea.contains (cursorPosition);
+        const bool hoverLeft = cursorActive && genreChipLeftArea.contains (cursorPosition);
+        const bool hoverRight = cursorActive && genreChipRightArea.contains (cursorPosition);
         const auto* gp = genreIndex >= 0 && genreIndex < genreprofiles::count()
                              ? genreprofiles::all[genreIndex] : nullptr;
 
-        g.setColour (hover ? theme::panelTop.brighter (0.08f)
-                           : theme::panelTop.withAlpha (0.78f));
-        g.fillRoundedRectangle (genreChipArea, 4.0f * s);
+        const float radius = genreChipArea.getHeight() * 0.5f;
+
+        g.setColour (hover ? theme::panelTop.brighter (0.14f)
+                           : theme::panelTop.withAlpha (0.80f));
+        g.fillRoundedRectangle (genreChipArea, radius);
         g.setColour ((gp != nullptr ? theme::accent2 : theme::panelLine)
-                         .withAlpha (gp != nullptr ? 0.55f : 0.85f));
-        g.drawRoundedRectangle (genreChipArea.reduced (0.5f), 4.0f * s, 1.0f);
+                         .withAlpha (gp != nullptr ? 0.60f : 0.85f));
+        g.drawRoundedRectangle (genreChipArea.reduced (0.5f), radius, 1.0f);
 
-        auto text = genreChipArea.reduced (7.0f * s, 0.0f);
-        auto label = text.removeFromLeft (50.0f * s);
+        const auto drawChevron = [&] (juce::Rectangle<float> area, bool pointsLeft, bool hot)
+        {
+            const float cx = area.getCentreX();
+            const float cy = area.getCentreY();
+            const float w = 3.0f * s;
+            const float h = 4.4f * s;
+            const float dir = pointsLeft ? -1.0f : 1.0f;
 
-        g.setFont (theme::labelFont (8.4f * s));
-        g.setColour (theme::textDim);
-        g.drawText ("GENRES", label, juce::Justification::centredLeft);
+            juce::Path chevron;
+            chevron.startNewSubPath (cx - dir * w, cy - h);
+            chevron.lineTo (cx + dir * w, cy);
+            chevron.lineTo (cx - dir * w, cy + h);
 
-        const float dot = 2.4f * s;
-        g.setColour ((gp != nullptr ? theme::accent2 : theme::textDim).withAlpha (0.8f));
-        g.fillEllipse (text.getX() + 1.0f * s, genreChipArea.getCentreY() - dot * 0.5f,
-                       dot, dot);
-        text.removeFromLeft (7.0f * s);
+            g.setColour ((hot ? theme::accent : theme::textDim).withAlpha (hot ? 1.0f : 0.75f));
+            g.strokePath (chevron, juce::PathStrokeType (1.3f * s,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+        };
 
-        g.setFont (theme::labelFont (8.8f * s));
-        g.setColour (gp != nullptr ? theme::accent2 : theme::textDim);
-        g.drawText (gp != nullptr ? juce::String (gp->label) : juce::String ("OFF"),
-                    text, juce::Justification::centredRight);
+        drawChevron (genreChipLeftArea, true, hoverLeft);
+        drawChevron (genreChipRightArea, false, hoverRight);
+
+        const auto text = genreChipArea.withTrimmedLeft (genreChipLeftArea.getWidth())
+                                       .withTrimmedRight (genreChipRightArea.getWidth());
+
+        const auto font = theme::labelFont (9.2f * s);
+        const auto name = gp != nullptr ? juce::String (gp->label).toUpperCase()
+                                        : juce::String ("GENRES OFF");
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (font, name);
+        const float dot = 3.0f * s;
+        const float gap = 6.0f * s;
+        const float total = nameWidth + gap + dot;
+        const float startX = text.getCentreX() - total * 0.5f;
+
+        g.setColour ((gp != nullptr ? theme::accent2 : theme::textDim).withAlpha (0.9f));
+        g.fillEllipse (startX, genreChipArea.getCentreY() - dot * 0.5f, dot, dot);
+
+        g.setFont (font);
+        g.setColour (gp != nullptr ? theme::text : theme::textDim);
+        g.drawText (name,
+                    juce::Rectangle<float> (startX + dot + gap, genreChipArea.getY(),
+                                            nameWidth + 2.0f, genreChipArea.getHeight()),
+                    juce::Justification::centredLeft);
     }
 
     float frequencyForFraction (float fraction) const noexcept
@@ -1291,7 +1390,8 @@ private:
                 continue;
 
             metal.addItem (i + 1,
-                           juce::String (gp->name) + "   n=" + juce::String (gp->measured),
+                           juce::String (gp->label).toUpperCase()
+                               + "   n=" + juce::String (gp->measured),
                            true, i == genreIndex);
         }
 
@@ -1318,7 +1418,8 @@ private:
             }
 
             menu.addItem (i + 1,
-                          juce::String (gp->name) + "   n=" + juce::String (gp->measured),
+                          juce::String (gp->label).toUpperCase()
+                              + "   n=" + juce::String (gp->measured),
                           true, i == genreIndex);
         }
 
@@ -1426,16 +1527,18 @@ private:
             drawRow ("REF", theme::text, true);
     }
 
-    // Genre corridor: the shaded p10-p90 band and its median, level-anchored to
-    // the live spectrum over 100 Hz - 10 kHz (the profiles are normalised the
-    // same way, so only the shape comes from the data). The drawn corridor
-    // spans the calibrated 25 Hz - 20 kHz profile, so it reaches both edges of
-    // the plot instead of stopping abruptly at 16 kHz.
+    // Static genre sleeve: the calibrated profile shape, anchored at a fixed
+    // level (the 100 Hz - 10 kHz median sits at -20 dBFS) so it does not drift
+    // with the mix. RANGE shifts that anchor, SLOPE tilts the sleeve around
+    // 1 kHz. The band is the p10-p90 corridor, the line its median; either part
+    // can be hidden from the right-click panel.
     template <typename XFor, typename YFor>
-    void drawGenreCorridor (juce::Graphics& g, juce::Rectangle<float> plot,
-                            XFor&& xFor, YFor&& yFor, bool medianOnly)
+    void drawGenreSleeve (juce::Graphics& g, juce::Rectangle<float> plot,
+                          XFor&& xFor, YFor&& yFor, bool outlinePass)
     {
-        if (genreIndex < 0 || genreprofiles::count() == 0)
+        if (! genreFeatureEnabled || ! sleeveEnabled
+            || (! sleeveCorridor && ! sleeveMedian)
+            || genreIndex < 0 || genreprofiles::count() == 0)
             return;
 
         const auto* gp = genreprofiles::all[juce::jlimit (0, genreprofiles::count() - 1, genreIndex)];
@@ -1443,22 +1546,7 @@ private:
         if (gp == nullptr)
             return;
 
-        float liveSum = 0.0f;
-        int liveCount = 0;
-
-        for (int i = 0; i < numBins; ++i)
-        {
-            const float hz = minFrequency * std::pow (maxFrequency / minFrequency,
-                                                      (float) i / (float) (numBins - 1));
-
-            if (hz >= 100.0f && hz <= 10000.0f)
-            {
-                liveSum += levels[(size_t) i];
-                ++liveCount;
-            }
-        }
-
-        const float anchor = liveCount > 0 ? liveSum / (float) liveCount : 0.0f;
+        const float anchor = genresleeve::anchorDb (*gp);
 
         // Draw the full calibrated profile range, not a shortened middle:
         // a curve that stops at 16 kHz reads as broken in a 20 kHz plot.
@@ -1472,59 +1560,102 @@ private:
         const float endFraction = fractionForHz (fHigh);
         const int steps = juce::jmax (2, (int) std::ceil ((endFraction - startFraction) * plot.getWidth()));
 
-        juce::Path band, median;
-
-        for (int s = 0; s < steps; ++s)
+        const auto sleeveDb = [&] (float fraction, const std::array<float, numBins>& curve)
         {
-            const float fraction = startFraction + (endFraction - startFraction)
-                                                       * (float) s / (float) (steps - 1);
-            const float x = xFor (fraction);
-            const float hi = yFor (levelAt (gp->high, fraction) + anchor);
-            const float md = yFor (levelAt (gp->median, fraction) + anchor);
+            const float hz = frequencyForFraction (fraction);
+            return levelAt (curve, fraction) + anchor
+                 + genresleeve::gainDb (sleeveRangeIndex, sleeveSlopeIndex, hz);
+        };
 
-            if (s == 0)
-            {
-                band.startNewSubPath (x, hi);
-                median.startNewSubPath (x, md);
-            }
-            else
-            {
-                band.lineTo (x, hi);
-                median.lineTo (x, md);
-            }
-        }
-
-        for (int s = steps - 1; s >= 0; --s)
+        const auto makeMedian = [&]
         {
-            const float fraction = startFraction + (endFraction - startFraction)
-                                                       * (float) s / (float) (steps - 1);
-            band.lineTo (xFor (fraction), yFor (levelAt (gp->low, fraction) + anchor));
-        }
+            juce::Path path;
 
-        band.closeSubPath();
+            for (int s = 0; s < steps; ++s)
+            {
+                const float fraction = startFraction + (endFraction - startFraction)
+                                                           * (float) s / (float) (steps - 1);
+                const float x = xFor (fraction);
+                const float y = yFor (sleeveDb (fraction, gp->median));
 
-        // With a user reference loaded the genre corridor stays on screen but
-        // fades back: two competing references are unreadable, yet the GENRES
-        // chip has to keep doing something.
+                if (s == 0) path.startNewSubPath (x, y);
+                else        path.lineTo (x, y);
+            }
+
+            return path;
+        };
+
+        const auto makeBand = [&]
+        {
+            juce::Path path;
+
+            for (int s = 0; s < steps; ++s)
+            {
+                const float fraction = startFraction + (endFraction - startFraction)
+                                                           * (float) s / (float) (steps - 1);
+                const float x = xFor (fraction);
+                const float hi = yFor (sleeveDb (fraction, gp->high));
+
+                if (s == 0) path.startNewSubPath (x, hi);
+                else        path.lineTo (x, hi);
+            }
+
+            for (int s = steps - 1; s >= 0; --s)
+            {
+                const float fraction = startFraction + (endFraction - startFraction)
+                                                           * (float) s / (float) (steps - 1);
+                path.lineTo (xFor (fraction), yFor (sleeveDb (fraction, gp->low)));
+            }
+
+            path.closeSubPath();
+            return path;
+        };
+
+        // With a user reference loaded the sleeve stays on screen but fades
+        // back: two competing references are unreadable.
         const float fade = hasReference ? 0.45f : 1.0f;
 
-        if (! medianOnly)
+        if (! outlinePass)
         {
-            // Amber, like the median line: a cyan band disappeared into the
-            // cyan live curve and read as a smudge instead of a corridor.
-            g.setGradientFill (juce::ColourGradient::vertical (theme::accent2.withAlpha (0.13f * fade), plot.getY(),
-                                                               theme::accent2.withAlpha (0.015f * fade), plot.getBottom()));
-            g.fillPath (band);
+            if (sleeveCorridor)
+            {
+                const auto band = makeBand();
 
-            g.setColour (theme::accent2.withAlpha (0.22f * fade));
-            g.strokePath (band, juce::PathStrokeType (0.9f));
+                // Amber, like the median line: a cyan band disappeared into
+                // the cyan live curve and read as a smudge.
+                g.setColour (theme::accent2.withAlpha (0.10f * fade));
+                g.fillPath (band);
+            }
+            else if (sleeveMedian)
+            {
+                // The corridor off is the "single curtain" view: the median
+                // line carries a soft fill so the target still reads as a body.
+                juce::Path curtain = makeMedian();
+                curtain.lineTo (xFor (endFraction), plot.getBottom());
+                curtain.lineTo (xFor (startFraction), plot.getBottom());
+                curtain.closeSubPath();
+
+                g.setColour (theme::accent2.withAlpha (0.11f * fade));
+                g.fillPath (curtain);
+            }
+
             return;
         }
 
-        g.setColour (theme::accent2.withAlpha (0.85f * fade));
-        g.strokePath (median, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
-                                                    juce::PathStrokeType::rounded));
+        if (sleeveCorridor)
+        {
+            const auto band = makeBand();
+            g.setColour (theme::accent2.withAlpha (0.34f * fade));
+            g.strokePath (band, juce::PathStrokeType (0.9f));
+        }
 
+        if (sleeveMedian)
+        {
+            g.setColour (theme::accent2.withAlpha (0.92f * fade));
+            g.strokePath (makeMedian(), juce::PathStrokeType (1.6f,
+                                                              juce::PathStrokeType::curved,
+                                                              juce::PathStrokeType::rounded));
+        }
     }
 
     float levelAt (const std::array<float, numBins>& data, float fraction) const noexcept
@@ -1629,7 +1760,15 @@ private:
     std::array<bool, snapshotCount> snapshotPresent {};
     int selectedSnapshot = 0;
     juce::Rectangle<float> genreChipArea {};
+    juce::Rectangle<float> genreChipLeftArea {};
+    juce::Rectangle<float> genreChipRightArea {};
     bool genreFeatureEnabled = false;
+
+    bool sleeveEnabled = true;
+    bool sleeveCorridor = true;
+    bool sleeveMedian = true;
+    int sleeveRangeIndex = genresleeve::defaultRangeIndex;
+    int sleeveSlopeIndex = genresleeve::defaultSlopeIndex;
 
     bool hasReference = false;
     int genreIndex = 0;

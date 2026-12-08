@@ -7,9 +7,14 @@
   it for that version.
 - Update notes join wrapped Markdown lines; Linux updates pick the exact
   `linux.deb` / `linux-arm64.deb` asset.
-- `GENRES` moved to a chip in the spectrum header and is opt-in under
-  `OPTIONS -> Experimental -> Genres`. `SNAP` replaced the rail `GENRES`
-  button and cycles snapshot slots A-D with per-slot indicators.
+- `GENRES` is a fullscreen-FFT experiment (`OPTIONS -> Experimental ->
+  Genres`): a centred `< HOUSE >` chip cycles the 18 profiles, the name opens
+  the list, and a static sleeve (the p10-p90 corridor plus its median) is
+  placed once from the genre calibration instead of chasing the mix.
+  Right-click in the plot or on the chip opens `GENRE SLEEVE`: sleeve on/off,
+  corridor and median separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and
+  reset. `SNAP` replaced the rail `GENRES` button and cycles snapshot slots A-D
+  with per-slot indicators.
 - Reference transport: `PLAY` is play/pause and runs continuously until
   `STOP`; `STOP` keeps the position. Switching to `ORIG` mutes the reference
   but keeps its transport running; `REF` makes it audible again. Selecting
@@ -27,7 +32,7 @@
 - The macOS installer moves older VST3/AU/CLAP copies to dated backup folders
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
-  loaded reference. Project state is v21.
+  loaded reference. Project state is v22.
 
 ## 1.3.11
 

@@ -498,6 +498,13 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
         repaint();
     };
 
+    spectrumView.onGenreCycle = [this] (int delta) { cycleGenre (delta); };
+
+    spectrumView.onSleeveSettings = [this] (juce::Point<int> screenPosition)
+    {
+        showGenreSleevePanel (screenPosition);
+    };
+
     applyGenreVisibility();
 
     spectrumView.onGuideSolo = [this] (int index) { toggleGuideSolo (index); };
@@ -736,6 +743,9 @@ void LudensScopeEditor::paint (juce::Graphics& g)
 
 void LudensScopeEditor::resized()
 {
+    if (genreSleevePanel != nullptr)
+        closeGenreSleevePanel();
+
     auto r = getLocalBounds().reduced (14);
 
     const float scaleW = (float) getWidth() / 1060.0f;
@@ -1567,7 +1577,7 @@ void LudensScopeEditor::showFftMenu()
 
     juce::PopupMenu experimentalMenu;
     experimentalMenu.addSectionHeader ("Experimental");
-    experimentalMenu.addItem (770, full ? "Genres" : "Genres [PRO]", full,
+    experimentalMenu.addItem (770, full ? "Genres (fullscreen FFT)" : "Genres [PRO]", full,
                               experimentalGenres);
     menu.addSubMenu ("Experimental", experimentalMenu);
 
@@ -2200,6 +2210,13 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
         : -1;
     experimentalGenres = full && settings.experimentalGenres != 0;
     fullscreenReference = settings.fullscreenReference != 0;
+
+    genreSleeveEnabled = settings.genreSleeve != 0;
+    genreSleeveCorridor = (settings.genreSleeveParts & 1) != 0;
+    genreSleeveMedian = (settings.genreSleeveParts & 2) != 0;
+    genreSleeveRangeIndex = genresleeve::clampRange (settings.genreSleeveRange);
+    genreSleeveSlopeIndex = genresleeve::clampSlope (settings.genreSleeveSlope);
+
     applyGenreVisibility();
 
     if (showMatch)
@@ -2299,6 +2316,10 @@ void LudensScopeEditor::saveViewSettings()
                                        : preserved.experimentalGenres;
     settings.fullscreenReference = fullscreenReference ? 1 : 0;
     settings.matchSource = full ? matchSource : preserved.matchSource;
+    settings.genreSleeve = genreSleeveEnabled ? 1 : 0;
+    settings.genreSleeveParts = (genreSleeveCorridor ? 1 : 0) | (genreSleeveMedian ? 2 : 0);
+    settings.genreSleeveRange = genreSleeveRangeIndex;
+    settings.genreSleeveSlope = genreSleeveSlopeIndex;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 
@@ -2921,6 +2942,11 @@ void LudensScopeEditor::applyGenreVisibility()
     spectrumView.setGenreProfile (on ? genreProfileIndex : -1);
     meterPanel.setGenreInfo (on ? genreProfileIndex : -1);
 
+    if (! on)
+        closeGenreSleevePanel();
+
+    applyGenreSleeveSettings();
+
     // Genre MATCH is a second consumer of the corridor. Switching the
     // experimental feature off (or choosing Off) must not leave hints pointing
     // at a hidden curve.
@@ -2935,6 +2961,110 @@ void LudensScopeEditor::applyGenreVisibility()
         matchLines.clear();
         spectrumView.setMatchSuggestions (matchLines, false);
     }
+}
+
+void LudensScopeEditor::applyGenreSleeveSettings()
+{
+    spectrumView.setGenreSleeve (genreSleeveEnabled, genreSleeveCorridor,
+                                 genreSleeveMedian, genreSleeveRangeIndex,
+                                 genreSleeveSlopeIndex);
+}
+
+void LudensScopeEditor::cycleGenre (int delta)
+{
+    if (! genreFeatureEnabled() || delta == 0 || genreprofiles::count() <= 0)
+        return;
+
+    const int count = genreprofiles::count();
+    const int next = genreProfileIndex < 0
+                         ? (delta > 0 ? 0 : count - 1)
+                         : ((genreProfileIndex + delta) % count + count) % count;
+
+    if (next == genreProfileIndex)
+        return;
+
+    if (spectrumView.onGenreSelect)
+        spectrumView.onGenreSelect (next);
+}
+
+void LudensScopeEditor::resetGenreSleeveSettings()
+{
+    genreSleeveEnabled = true;
+    genreSleeveCorridor = true;
+    genreSleeveMedian = true;
+    genreSleeveRangeIndex = genresleeve::defaultRangeIndex;
+    genreSleeveSlopeIndex = genresleeve::defaultSlopeIndex;
+
+    applyGenreSleeveSettings();
+
+    if (genreSleevePanel != nullptr)
+    {
+        genreSleevePanel->setValues ({ genreSleeveEnabled, genreSleeveCorridor,
+                                       genreSleeveMedian, genreSleeveRangeIndex,
+                                       genreSleeveSlopeIndex });
+    }
+
+    saveViewSettings();
+    repaint();
+}
+
+void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
+{
+    if (! genreFeatureEnabled())
+        return;
+
+    closeGenreSleevePanel();
+
+    const auto size = GenreSleevePanel::preferredSize (uiScale);
+
+    auto layer = std::make_unique<GenreSleeveDismissLayer>();
+    layer->onDismiss = [this] { closeGenreSleevePanel(); };
+    addAndMakeVisible (*layer);
+    layer->setBounds (getLocalBounds());
+
+    auto panel = std::make_unique<GenreSleevePanel>();
+    panel->setSize (size.x, size.y);
+    panel->setValues ({ genreSleeveEnabled, genreSleeveCorridor, genreSleeveMedian,
+                        genreSleeveRangeIndex, genreSleeveSlopeIndex });
+
+    panel->onChange = [this] (const GenreSleevePanel::Values& values)
+    {
+        genreSleeveEnabled = values.enabled;
+        genreSleeveCorridor = values.corridor;
+        genreSleeveMedian = values.median;
+        genreSleeveRangeIndex = values.rangeIndex;
+        genreSleeveSlopeIndex = values.slopeIndex;
+
+        applyGenreSleeveSettings();
+        saveViewSettings();
+        repaint();
+    };
+
+    panel->onReset = [this] { resetGenreSleeveSettings(); };
+
+    const auto local = getLocalPoint (nullptr, screenPosition);
+    const auto margin = juce::roundToInt (8.0f * uiScale);
+
+    panel->setBounds (juce::Rectangle<int> (local.x - size.x / 2,
+                                            local.y - size.y / 2,
+                                            size.x, size.y)
+                          .constrainedWithin (getLocalBounds().reduced (margin)));
+
+    addAndMakeVisible (*panel);
+    panel->toFront (false);
+
+    genreSleevePanel = std::move (panel);
+    genreSleeveDismissLayer = std::move (layer);
+}
+
+void LudensScopeEditor::closeGenreSleevePanel()
+{
+    if (genreSleevePanel == nullptr && genreSleeveDismissLayer == nullptr)
+        return;
+
+    genreSleevePanel.reset();
+    genreSleeveDismissLayer.reset();
+    repaint();
 }
 
 void LudensScopeEditor::selectSnapshotSlot (int slot)
@@ -3537,6 +3667,12 @@ void LudensScopeEditor::toggleFftExpanded()
 {
     fftExpanded = ! fftExpanded;
     fullButton.setToggleState (fftExpanded, juce::dontSendNotification);
+
+    // GENRES is a fullscreen-only experiment: entering the FFT brings the chip
+    // and the sleeve back, leaving it removes both without forgetting the
+    // selection or the sleeve settings.
+    applyGenreVisibility();
+
     resized();
     repaint();
 }
@@ -3572,7 +3708,9 @@ bool LudensScopeEditor::keyPressed (const juce::KeyPress& key)
 
     if (key.getKeyCode() == juce::KeyPress::escapeKey)
     {
-        if (fftExpanded)
+        if (genreSleevePanel != nullptr)
+            closeGenreSleevePanel();
+        else if (fftExpanded)
             toggleFftExpanded();
         else
             clearGuideSolo();
