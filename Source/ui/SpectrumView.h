@@ -182,10 +182,9 @@ public:
 
     int getGenreProfile() const noexcept { return genreIndex; }
 
-    // The static sleeve: a fixed genre target drawn from the profile, anchored
-    // independently of the live spectrum. CORRIDOR is the p10-p90 band, MEDIAN
-    // its centre line; both parts can be switched off from the right-click
-    // panel.
+    // Genre sleeve: the profile's shape is fixed, its level sits on the loaded
+    // REF (or the live average). CORRIDOR is the p10-p90 band, MEDIAN its
+    // centre line; both parts can be switched off from the right-click panel.
     void setGenreSleeve (bool enabled, bool corridor, bool median,
                          int rangeIndex, int slopeIndex, bool onReference = true) noexcept
     {
