@@ -158,32 +158,6 @@ namespace
         return api;
     }
 
-    CFStringRef copyDefaultOutputDeviceUID()
-    {
-        AudioObjectPropertyAddress address { kAudioHardwarePropertyDefaultSystemOutputDevice,
-                                             kAudioObjectPropertyScopeGlobal,
-                                             kAudioObjectPropertyElementMain };
-
-        AudioDeviceID device = kAudioObjectUnknown;
-        UInt32 size = sizeof (device);
-
-        if (AudioObjectGetPropertyData (kAudioObjectSystemObject, &address, 0, nullptr, &size, &device) != noErr
-            || device == kAudioObjectUnknown)
-            return nullptr;
-
-        AudioObjectPropertyAddress uidAddress { kAudioDevicePropertyDeviceUID,
-                                                kAudioObjectPropertyScopeGlobal,
-                                                kAudioObjectPropertyElementMain };
-
-        CFStringRef uid = nullptr;
-        size = sizeof (uid);
-
-        if (AudioObjectGetPropertyData (device, &uidAddress, 0, nullptr, &size, &uid) != noErr)
-            return nullptr;
-
-        return uid;
-    }
-
     //==============================================================================
     // State shared with the IOProc block. Everything the audio thread touches
     // lives here, so stopping only has to deactivate it and drain the queue.
@@ -457,13 +431,11 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
 
     const double outputRate = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-    const int preflight = audioCapturePreflight();
-
-    if (preflight != 0 && ! requestAudioCapture())
-    {
-        error = "permission";
-        return false;
-    }
+    // Ask TCC first so the prompt appears before anything else happens. The
+    // answer is only a hint: on some systems the HAL prompts by itself when the
+    // tap is created, so a refused request is still worth a try.
+    if (audioCapturePreflight() != 0)
+        requestAudioCapture();
 
     CFStringRef nameKey    = coreAudioKey ("kAudioAggregateDeviceNameKey");
     CFStringRef uidKey     = coreAudioKey ("kAudioAggregateDeviceUIDKey");
@@ -524,11 +496,16 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
     if (driftKey != nullptr)
         tapEntry[(__bridge NSString*) driftKey] = @YES;
 
+    CFStringRef autoStartKey = coreAudioKey ("kAudioAggregateDeviceTapAutoStartKey");
+
     NSMutableDictionary* aggregate = [NSMutableDictionary dictionary];
     aggregate[(__bridge NSString*) nameKey] = @"LudensScope System Audio";
     aggregate[(__bridge NSString*) uidKey] = [[NSUUID UUID] UUIDString];
     aggregate[(__bridge NSString*) privateKey] = @YES;
     aggregate[(__bridge NSString*) tapListKey] = @[ tapEntry ];
+
+    if (autoStartKey != nullptr)
+        aggregate[(__bridge NSString*) autoStartKey] = @YES;
 
     AudioObjectID aggregateID = kAudioObjectUnknown;
     status = AudioHardwareCreateAggregateDevice ((__bridge CFDictionaryRef) aggregate, &aggregateID);
@@ -704,16 +681,32 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
 
     status = AudioDeviceStart (aggregateID, procID);
 
+    // With the auto-start flag the device may already be running, which is a
+    // start error the caller does not care about.
     if (status != noErr)
     {
-        AudioDeviceDestroyIOProcID (aggregateID, procID);
-        AudioHardwareDestroyAggregateDevice (aggregateID);
-        tapApi().destroy (tapID);
-        error = audioCapturePreflight() == 1
-                    ? juce::String ("permission")
-                    : "Could not start the system audio device (Core Audio error "
-                          + juce::String ((int) status) + ").";
-        return false;
+        UInt32 deviceRunning = 0;
+        UInt32 runningSize = sizeof (deviceRunning);
+        AudioObjectPropertyAddress runningAddress { kAudioDevicePropertyDeviceIsRunning,
+                                                    kAudioObjectPropertyScopeGlobal,
+                                                    kAudioObjectPropertyElementMain };
+
+        const bool alreadyRunning = AudioObjectGetPropertyData (aggregateID, &runningAddress,
+                                                                0, nullptr, &runningSize,
+                                                                &deviceRunning) == noErr
+                                    && deviceRunning != 0;
+
+        if (! alreadyRunning)
+        {
+            AudioDeviceDestroyIOProcID (aggregateID, procID);
+            AudioHardwareDestroyAggregateDevice (aggregateID);
+            tapApi().destroy (tapID);
+            error = audioCapturePreflight() == 1
+                        ? juce::String ("permission")
+                        : "Could not start the system audio device (Core Audio error "
+                              + juce::String ((int) status) + ").";
+            return false;
+        }
     }
 
     impl->tapID = tapID;
