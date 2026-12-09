@@ -124,11 +124,11 @@ namespace
     // The tap API and its dictionary keys are newer than the deployment target.
     // Resolving both through dlsym keeps them out of the load commands, so the
     // app still launches on macOS 13 where they do not exist.
-    CFStringRef coreAudioKey (const char* symbol)
-    {
-        void* slot = dlsym (RTLD_DEFAULT, symbol);
-        return slot != nullptr ? *reinterpret_cast<CFStringRef*> (slot) : nullptr;
-    }
+    // FourCC selectors from AudioHardware.h, spelled out so that no symbol
+    // newer than the deployment target ends up in the load commands.
+    constexpr AudioObjectPropertySelector kTapFormatSelector = 0x74666d74;     // 'tfmt'
+    constexpr AudioObjectPropertySelector kTapUIDSelector    = 0x74756964;     // 'tuid'
+    constexpr AudioObjectPropertySelector kTapListSelector   = 0x74617023;     // 'tap#'
 
     using CreateTapFn  = OSStatus (*) (id, AudioObjectID*);
     using DestroyTapFn = OSStatus (*) (AudioObjectID);
@@ -437,20 +437,6 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
     if (audioCapturePreflight() != 0)
         requestAudioCapture();
 
-    CFStringRef nameKey    = coreAudioKey ("kAudioAggregateDeviceNameKey");
-    CFStringRef uidKey     = coreAudioKey ("kAudioAggregateDeviceUIDKey");
-    CFStringRef privateKey = coreAudioKey ("kAudioAggregateDeviceIsPrivateKey");
-    CFStringRef tapListKey = coreAudioKey ("kAudioAggregateDeviceTapListKey");
-    CFStringRef subTapKey  = coreAudioKey ("kAudioSubTapUIDKey");
-    CFStringRef driftKey   = coreAudioKey ("kAudioSubTapDriftCompensationKey");
-
-    if (nameKey == nullptr || uidKey == nullptr || privateKey == nullptr
-        || tapListKey == nullptr || subTapKey == nullptr)
-    {
-        error = "This macOS version cannot create a system audio device.";
-        return false;
-    }
-
     // CATapDescription is only linked at runtime: referring to the class
     // directly would stop the app from launching on macOS 13.
     id allocated = ((id (*)(id, SEL)) objc_msgSend) ((id) tapApi().descriptionClass,
@@ -490,22 +476,17 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
         return false;
     }
 
-    NSMutableDictionary* tapEntry = [NSMutableDictionary dictionary];
-    tapEntry[(__bridge NSString*) subTapKey] = tapUUID;
-
-    if (driftKey != nullptr)
-        tapEntry[(__bridge NSString*) driftKey] = @YES;
-
-    CFStringRef autoStartKey = coreAudioKey ("kAudioAggregateDeviceTapAutoStartKey");
-
+    // Aggregate device, following the pattern that works on macOS 26 (audiotee):
+    // no sub-devices, an explicit clock master and the tap attached after
+    // creation. The Core Audio key constants are macros in the SDK, so the
+    // dictionary carries their literal strings.
     NSMutableDictionary* aggregate = [NSMutableDictionary dictionary];
-    aggregate[(__bridge NSString*) nameKey] = @"LudensScope System Audio";
-    aggregate[(__bridge NSString*) uidKey] = [[NSUUID UUID] UUIDString];
-    aggregate[(__bridge NSString*) privateKey] = @YES;
-    aggregate[(__bridge NSString*) tapListKey] = @[ tapEntry ];
-
-    if (autoStartKey != nullptr)
-        aggregate[(__bridge NSString*) autoStartKey] = @YES;
+    aggregate[@"name"] = @"LudensScope System Audio";
+    aggregate[@"uid"] = [[NSUUID UUID] UUIDString];
+    aggregate[@"private"] = @YES;
+    aggregate[@"stacked"] = @NO;
+    aggregate[@"subdevices"] = @[];
+    aggregate[@"master"] = @0;
 
     AudioObjectID aggregateID = kAudioObjectUnknown;
     status = AudioHardwareCreateAggregateDevice ((__bridge CFDictionaryRef) aggregate, &aggregateID);
@@ -514,6 +495,41 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
     {
         tapApi().destroy (tapID);
         error = "Could not create the system audio device (Core Audio error "
+                    + juce::String ((int) status) + ").";
+        return false;
+    }
+
+    // The tap list is a CFArray<CFString> of tap UIDs, set on the live device.
+    AudioObjectPropertyAddress tapUIDAddress { kTapUIDSelector,
+                                               kAudioObjectPropertyScopeGlobal,
+                                               kAudioObjectPropertyElementMain };
+
+    CFStringRef tapUID = nullptr;
+    UInt32 tapUIDSize = sizeof (tapUID);
+    const bool hasTapUID = AudioObjectGetPropertyData (tapID, &tapUIDAddress, 0, nullptr,
+                                                       &tapUIDSize, &tapUID) == noErr
+                           && tapUID != nullptr;
+
+    const void* listValue = hasTapUID ? (const void*) tapUID : (const void*) (__bridge CFStringRef) tapUUID;
+    CFArrayRef tapList = CFArrayCreate (nullptr, &listValue, 1, &kCFTypeArrayCallBacks);
+
+    AudioObjectPropertyAddress tapListAddress { kTapListSelector,
+                                                kAudioObjectPropertyScopeGlobal,
+                                                kAudioObjectPropertyElementMain };
+
+    status = AudioObjectSetPropertyData (aggregateID, &tapListAddress, 0, nullptr,
+                                         sizeof (tapList), &tapList);
+
+    CFRelease (tapList);
+
+    if (hasTapUID)
+        CFRelease (tapUID);
+
+    if (status != noErr)
+    {
+        AudioHardwareDestroyAggregateDevice (aggregateID);
+        tapApi().destroy (tapID);
+        error = "Could not attach the system audio tap (Core Audio error "
                     + juce::String ((int) status) + ").";
         return false;
     }
@@ -533,17 +549,12 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
     {
         // The aggregate reports its input format lazily; the tap itself always
         // knows it, so ask the tap object directly.
-        if (void* selectorSlot = dlsym (RTLD_DEFAULT, "kAudioTapPropertyFormat"))
-        {
-            AudioObjectPropertyAddress tapFormatAddress {
-                *reinterpret_cast<AudioObjectPropertySelector*> (selectorSlot),
-                kAudioObjectPropertyScopeGlobal,
-                kAudioObjectPropertyElementMain };
-
-            formatSize = sizeof (format);
-            hasFormat = AudioObjectGetPropertyData (tapID, &tapFormatAddress, 0, nullptr,
-                                                    &formatSize, &format) == noErr;
-        }
+        AudioObjectPropertyAddress tapFormatAddress { kTapFormatSelector,
+                                                       kAudioObjectPropertyScopeGlobal,
+                                                       kAudioObjectPropertyElementMain };
+        formatSize = sizeof (format);
+        hasFormat = AudioObjectGetPropertyData (tapID, &tapFormatAddress, 0, nullptr,
+                                                &formatSize, &format) == noErr;
     }
 
     const int inputChannels = hasFormat && format.mChannelsPerFrame > 0
