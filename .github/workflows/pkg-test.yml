@@ -2,16 +2,6 @@ name: pkg-test
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "Source/**"
-      - "CMakeLists.txt"
-      - "scripts/**"
-      - "assets/**"
-      - ".github/workflows/pkg-test.yml"
-
-permissions:
-  contents: write
 
 jobs:
   macos:
@@ -33,12 +23,3 @@ jobs:
           name: pkg-test-15-genres
           path: LudensScope-macos.pkg
           if-no-files-found: error
-      - name: Publish pre-release pkg
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mv LudensScope-macos.pkg "LudensScope-macos-1.5.0-${GITHUB_SHA:0:7}.pkg"
-          gh release delete pkg-test --yes --cleanup-tag || true
-          gh release create pkg-test "LudensScope-macos-1.5.0-${GITHUB_SHA:0:7}.pkg" \
-            --prerelease --title "1.5 test build ${GITHUB_SHA:0:7}" \
-            --notes "Temporary macOS test build. Delete this pre-release when the testing round is over."
