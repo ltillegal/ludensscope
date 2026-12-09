@@ -53,7 +53,7 @@ mkdir -p pkgroot/DEBIAN pkgroot/usr/lib/vst3 pkgroot/usr/lib/clap \
 cp -R "$ARTEFACTS/VST3/LudensScope.vst3" pkgroot/usr/lib/vst3/
 cp -R "$ARTEFACTS/CLAP/LudensScope.clap" pkgroot/usr/lib/clap/
 install -Dm755 "$ARTEFACTS/Standalone/LudensScope" pkgroot/usr/bin/ludensscope
-install -Dm644 Source/assets/ludens_logo.png \
+install -Dm644 Source/assets/app-icon-256.png \
         pkgroot/usr/share/icons/hicolor/256x256/apps/ludensscope.png
 
 cat > pkgroot/usr/share/applications/ludensscope.desktop <<'DESKTOP'

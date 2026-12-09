@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.32
+
+- The standalone app has an icon: the theatre mask on a dark teal tile, as a
+  full 16-1024 px `.icns` for macOS (the previous build had an empty
+  `CFBundleIconFile`, so Finder, the Dock and the bundle showed the generic
+  icon), a multi-size `.ico` for Windows through `ICON_BIG`, and a real icon
+  for the Linux desktop entry instead of the white-on-transparent logo.
+- Everything else is unchanged from 1.3.31.
+
 ## 1.3.31
 
 - System audio capture in the standalone now works on current macOS. On
