@@ -1,11 +1,9 @@
 name: build
 
 on:
-  push:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'site/**'
+  # No push trigger: a Linux + Windows matrix costs about forty minutes, and
+  # pushes during a testing round do not need it. Dispatch it once per batch,
+  # or let a pull request run it.
   pull_request:
     paths-ignore:
       - '**/*.md'
