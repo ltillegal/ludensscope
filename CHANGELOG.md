@@ -2,6 +2,12 @@
 
 ## 1.5.0
 
+- The standalone has an app icon at last: the theatre mask on a dark teal tile,
+  shipped as a full 16-1024 px `.icns` for macOS, a multi-size `.ico` for
+  Windows and the Linux desktop icon. The previous build had an empty
+  `CFBundleIconFile`, so Finder, the Dock and the `LudensScope.app` bundle all
+  showed the generic application icon.
+
 - System audio capture on macOS moved to a Core Audio process tap (14.2+): the
   standalone meters what the Mac plays with only the "System Audio Recording"
   permission, never Screen Recording, and no BlackHole or other loopback

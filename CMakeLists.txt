@@ -64,13 +64,14 @@ juce_add_plugin(LudensScope
   IS_MIDI_EFFECT FALSE
   EDITOR_WANTS_KEYBOARD_FOCUS FALSE
   COPY_PLUGIN_AFTER_BUILD ${LUDENSCOPE_COPY_PLUGIN}
+  ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Source/assets/app-icon-1024.png"
   NEEDS_CURL TRUE
   VST3_CATEGORIES "Fx Analyzer")
 
 # The tap prompt is worded from this key, and macOS refuses a tap without it.
 if(APPLE)
   add_custom_command(TARGET LudensScope_Standalone POST_BUILD
-    COMMAND "${CMAKE_SOURCE_DIR}/scripts/add-audio-usage-macos.sh"
+    COMMAND "${CMAKE_SOURCE_DIR}/scripts/finalize-macos-app.sh"
             "$<TARGET_BUNDLE_DIR:LudensScope_Standalone>"
     VERBATIM)
 endif()
