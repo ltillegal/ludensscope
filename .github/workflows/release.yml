@@ -8,6 +8,10 @@ on:
       tag:
         description: "Tag name (vX.Y.Z)"
         required: true
+      build_macos:
+        description: "Also build the macOS pkg in CI (costly; normally built locally)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,6 +25,10 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # macOS runners bill at ten times the Linux rate, so the pkg is normally
+    # built on a Mac and uploaded by hand; the Linux and Windows installers stay
+    # here. workflow_dispatch can still ask for the macOS build.
+    if: ${{ !(matrix.name == 'macos' && inputs.build_macos != true) }}
     strategy:
       fail-fast: false
       matrix:
