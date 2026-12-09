@@ -67,6 +67,14 @@ juce_add_plugin(LudensScope
   NEEDS_CURL TRUE
   VST3_CATEGORIES "Fx Analyzer")
 
+# The tap prompt is worded from this key, and macOS refuses a tap without it.
+if(APPLE)
+  add_custom_command(TARGET LudensScope_Standalone POST_BUILD
+    COMMAND "${CMAKE_SOURCE_DIR}/scripts/add-audio-usage-macos.sh"
+            "$<TARGET_BUNDLE_DIR:LudensScope_Standalone>"
+    VERBATIM)
+endif()
+
 # System audio capture: one backend per platform, a stub where the OS has no
 # supported route. ScreenCaptureKit is weak-linked because the deployment target
 # is older than the framework; the runtime availability check guards its use.
@@ -79,6 +87,7 @@ if(APPLE)
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   set(LUDENSCOPE_CAPTURE_LIBS
     "-Wl,-weak_framework,ScreenCaptureKit"
+    "-framework CoreAudio"
     "-framework CoreMedia"
     "-framework CoreGraphics")
 endif()

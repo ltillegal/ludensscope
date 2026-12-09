@@ -2,6 +2,13 @@
 
 ## 1.5.0
 
+- System audio capture on macOS moved to a Core Audio process tap (14.2+): the
+  standalone meters what the Mac plays with only the "System Audio Recording"
+  permission, never Screen Recording, and no BlackHole or other loopback
+  device. The app asks for the grant itself, so a missing permission no longer
+  hides behind `CGPreflightScreenCaptureAccess` (which cannot see the
+  audio-only grant on macOS 26). macOS 13 keeps the ScreenCaptureKit backend.
+
 - Startup update banner with the new version, up to four release-note
   highlights and a direct installer link for the current OS. `Later` dismisses
   it for that version.
