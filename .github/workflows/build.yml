@@ -10,6 +10,12 @@ on:
       - 'docs/**'
       - 'site/**'
   workflow_dispatch:
+    inputs:
+      targets:
+        description: "What to build (linux = x86_64 only, ~10 min; linux+windows; all)"
+        type: choice
+        options: [linux, linux+windows, all]
+        default: linux
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -19,6 +25,11 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # Windows bills twice the Linux rate and arm64 rarely differs, so a quick
+    # check builds only Linux x86_64; both are selected for a release batch.
+    if: ${{ github.event_name != 'workflow_dispatch'
+           || inputs.targets == 'all'
+           || contains(inputs.targets, matrix.name) }}
     strategy:
       fail-fast: false
       matrix:
