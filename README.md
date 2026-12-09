@@ -321,10 +321,11 @@ macOS 13 falls back to ScreenCaptureKit, which needs "Screen & System Audio
 Recording" and a restart of the app after the grant. The app then closes its own
 audio device (the capture thread drives the analysis instead).
 
-The level you see is what you hear: the player volume and the system output
-volume both affect it, which is the point - it measures the actual listening
-chain. Other platforms have no equivalent backend yet; on Linux a PipeWire or
-JACK monitor source does the same job as a regular device.
+The tap reads the mix before the output device volume, so the player's own
+volume is part of the reading while the Mac's volume slider is not: the numbers
+describe the material, not how loud the speakers happen to be. Other platforms
+have no equivalent backend yet; on Linux a PipeWire or JACK monitor source does
+the same job as a regular device.
 
 ## Updates
 
