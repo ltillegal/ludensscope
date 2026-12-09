@@ -451,16 +451,19 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
         return false;
     }
 
-    ((void (*)(id, SEL, id)) objc_msgSend) (description, sel_registerName ("setUuid:"), [NSUUID UUID]);
-    ((void (*)(id, SEL, BOOL)) objc_msgSend) (description, sel_registerName ("setPrivate:"), YES);
-    ((void (*)(id, SEL, id)) objc_msgSend) (description, sel_registerName ("setName:"),
-                                            @"LudensScope System Audio");
-
-    NSString* tapUUID = ((id (*)(id, SEL)) objc_msgSend) (description, sel_registerName ("uuid"));
-
-    if (tapUUID == nil)
+    // The uuid property is read-only on some macOS versions, so the tap is left
+    // to generate its own and the UID is read back from the tap object below.
+    @try
     {
-        error = "Could not identify the system audio tap.";
+        ((void (*)(id, SEL, BOOL)) objc_msgSend) (description, sel_registerName ("setPrivate:"), YES);
+        ((void (*)(id, SEL, id)) objc_msgSend) (description, sel_registerName ("setName:"),
+                                                @"LudensScope System Audio");
+    }
+    @catch (NSException* exception)
+    {
+        error = "Could not configure the system audio tap: "
+                    + juce::String (exception.reason != nil ? exception.reason.UTF8String
+                                                            : "unknown reason");
         return false;
     }
 
@@ -506,11 +509,19 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
 
     CFStringRef tapUID = nullptr;
     UInt32 tapUIDSize = sizeof (tapUID);
-    const bool hasTapUID = AudioObjectGetPropertyData (tapID, &tapUIDAddress, 0, nullptr,
-                                                       &tapUIDSize, &tapUID) == noErr
-                           && tapUID != nullptr;
+    const OSStatus uidStatus = AudioObjectGetPropertyData (tapID, &tapUIDAddress, 0, nullptr,
+                                                           &tapUIDSize, &tapUID);
 
-    const void* listValue = hasTapUID ? (const void*) tapUID : (const void*) (__bridge CFStringRef) tapUUID;
+    if (uidStatus != noErr || tapUID == nullptr)
+    {
+        AudioHardwareDestroyAggregateDevice (aggregateID);
+        tapApi().destroy (tapID);
+        error = "Could not identify the system audio tap (Core Audio error "
+                    + juce::String ((int) uidStatus) + ").";
+        return false;
+    }
+
+    const void* listValue = (const void*) tapUID;
     CFArrayRef tapList = CFArrayCreate (nullptr, &listValue, 1, &kCFTypeArrayCallBacks);
 
     AudioObjectPropertyAddress tapListAddress { kTapListSelector,
@@ -521,9 +532,7 @@ bool SystemAudioCapture::startTap (double sampleRate, Callback callbackIn, juce:
                                          sizeof (tapList), &tapList);
 
     CFRelease (tapList);
-
-    if (hasTapUID)
-        CFRelease (tapUID);
+    CFRelease (tapUID);
 
     if (status != noErr)
     {
