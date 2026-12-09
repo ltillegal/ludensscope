@@ -1543,9 +1543,7 @@ void LudensScopeEditor::showFftMenu()
     {
         const juce::String systemAudioLabel =
             systemAudioOn ? juce::String ("System audio: on (click to stop)")
-                          : (SystemAudioCapture::hasPermission()
-                                 ? juce::String ("System audio: off (click to start)")
-                                 : juce::String ("System audio: needs macOS permission..."));
+                          : juce::String ("System audio: off (click to start)");
 
         menu.addItem (650, systemAudioLabel,
                       systemAudioOn || SystemAudioCapture::isPlatformSupported(), false);
@@ -3502,12 +3500,6 @@ void LudensScopeEditor::toggleSystemAudio()
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
                                                 "System audio",
                                                 SystemAudioCapture::platformNote());
-        return;
-    }
-
-    if (! SystemAudioCapture::hasPermission())
-    {
-        showSystemAudioPermissionDialog();
         return;
     }
 

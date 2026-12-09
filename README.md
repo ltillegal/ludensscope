@@ -283,17 +283,25 @@ same interface.
 ## System audio (standalone, macOS)
 
 The standalone app can meter what the computer itself plays - a browser, a
-player, Spotify - so a reference track can be analysed without a DAW. Enable it
-in `OPTIONS -> System audio`. The app then closes its own audio device (the
-capture thread drives the analysis instead) and macOS asks for the
-"Screen & System Audio Recording" permission the first time; grant it in
-System Settings -> Privacy & Security and restart the app if it was already
-open. Capture uses ScreenCaptureKit and needs macOS 13 or newer.
+player, Spotify - so a reference track can be analysed without a DAW, without
+BlackHole or any other virtual audio device. Enable it in
+`OPTIONS -> System audio`.
 
-The level you see is what you hear: the player volume and the system output
-volume both affect it, which is the point - it measures the actual listening
-chain. Other platforms have no equivalent backend yet; on Linux a PipeWire or
-JACK monitor source does the same job as a regular device.
+On macOS 14.2 and newer the capture is a Core Audio process tap. The app asks
+for the "System Audio Recording" permission itself; grant it under
+System Settings -> Privacy & Security -> System Audio Recording Only and press
+`Try again`. The tap never needs the Screen Recording permission and does not
+silence the audio you are listening to.
+
+macOS 13 falls back to ScreenCaptureKit, which needs "Screen & System Audio
+Recording" and a restart of the app after the grant. The app then closes its own
+audio device (the capture thread drives the analysis instead).
+
+The tap reads the mix before the output device volume, so the player's own
+volume is part of the reading while the Mac's volume slider is not: the numbers
+describe the material, not how loud the speakers happen to be. Other platforms
+have no equivalent backend yet; on Linux a PipeWire or JACK monitor source does
+the same job as a regular device.
 
 ## Updates
 

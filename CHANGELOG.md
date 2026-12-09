@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.31
+
+- System audio capture in the standalone now works on current macOS. On
+  macOS 14.2 and newer it uses a Core Audio process tap: the app asks for the
+  "System Audio Recording" permission itself (System Settings -> Privacy &
+  Security -> System Audio Recording Only), never needs Screen Recording, and
+  needs no BlackHole or other loopback device. macOS 13 falls back to
+  ScreenCaptureKit.
+- The menu no longer hides behind `CGPreflightScreenCaptureAccess`, which
+  cannot see the audio-only grant, so the item no longer refused to start with
+  the permission switched on; the prompt is shown only when the OS really
+  refuses. The tap is resampled to the analysed rate, so the spectrum scale
+  stays correct at 44.1/48/96 kHz.
+- The level is read before the output device volume: the player's own volume is
+  part of the reading, the Mac's volume slider is not.
+
 ## 1.3.30
 
 - A loaded reference no longer disappears when the editor restores persisted
