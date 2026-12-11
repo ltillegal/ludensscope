@@ -2,6 +2,10 @@
 
 ## 1.5.0
 
+- Track report: a second click while a report was still being analysed no
+  longer starts a second export, and a decoding failure is reported instead of
+  killing the app. Releases now also refuse to publish unless the test suite
+  passes.
 - The standalone has an app icon at last: the theatre mask on a dark teal tile,
   shipped as a full 16-1024 px `.icns` for macOS, a multi-size `.ico` for
   Windows and the Linux desktop icon. The previous build had an empty

@@ -158,8 +158,48 @@ jobs:
           path: LudensScope-*
           if-no-files-found: error
 
+  # A release must not publish code that fails its own tests. Linux only: the
+  # suite is cheap there and covers the shared DSP code.
+  tests:
+    name: tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libfreetype6-dev \
+            libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev xvfb
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: release-tests
+          max-size: 2G
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DLUDENSCOPE_BUILD_TESTS=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test loudness
+        run: ctest --test-dir build --output-on-failure -C Release -R "^loudness$"
+
+      - name: Test spectrum
+        run: ctest --test-dir build --output-on-failure -C Release -R "^spectrum$"
+
+      - name: Test UI snapshot
+        run: xvfb-run -a ctest --test-dir build --output-on-failure -C Release -R "^ui_snapshot$"
+
   release:
-    needs: build
+    needs: [build, tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
