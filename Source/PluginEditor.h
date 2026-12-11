@@ -443,6 +443,7 @@ private:
     juce::AudioBuffer<float> captureBuffer;
     juce::MidiBuffer captureMidi;
     bool systemAudioOn = false;
+    bool reportExportBusy = false;
 
     SpectrumAnalyzer analyzer;
     SpectrumAnalyzer sideAnalyzer;

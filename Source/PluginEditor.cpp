@@ -3975,6 +3975,9 @@ void LudensScopeEditor::stopSystemAudio()
 
 void LudensScopeEditor::exportTrackReport (const juce::File& file)
 {
+    if (reportExportBusy)
+        return;
+
     const float target = meterPanel.getTarget();
     const bool hasTarget = targetCurveActive;
     const auto curve = targetCurve;
@@ -3982,13 +3985,24 @@ void LudensScopeEditor::exportTrackReport (const juce::File& file)
 
     juce::Component::SafePointer<LudensScopeEditor> safe (this);
 
+    reportExportBusy = true;
     juce::MouseCursor::showWaitCursor();
 
     // Decoding and analysing a whole track takes seconds; keep the message
     // thread free.
     std::thread ([safe, file, target, hasTarget, curve, name]
     {
-        auto report = analyzeTrackFile (file, target);
+        TrackReport report;
+
+        try
+        {
+            report = analyzeTrackFile (file, target);
+        }
+        catch (...)
+        {
+            report.ok = false;
+            report.fileName = file.getFileName();
+        }
 
         juce::MessageManager::callAsync ([safe, report, hasTarget, curve, name]
         {
@@ -3996,6 +4010,8 @@ void LudensScopeEditor::exportTrackReport (const juce::File& file)
 
             if (safe == nullptr)
                 return;
+
+            safe->reportExportBusy = false;
 
             if (! report.ok)
             {
