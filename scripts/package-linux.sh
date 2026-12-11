@@ -80,5 +80,20 @@ Description: Stereo audio analyzer (VST3, CLAP, standalone)
 CONTROL
 
 mkdir -p "$OUT_DIR"
-dpkg-deb --build --root-owner-group pkgroot "$OUT_DIR/$DEB_NAME"
-dpkg-deb -f "$OUT_DIR/$DEB_NAME" Package Version Architecture
+
+if command -v dpkg-deb >/dev/null 2>&1; then
+  dpkg-deb --build --root-owner-group pkgroot "$OUT_DIR/$DEB_NAME"
+  dpkg-deb -f "$OUT_DIR/$DEB_NAME" Package Version Architecture
+else
+  # dpkg-deb is Debian-only; the format is a plain ar archive of three members,
+  # so a machine without dpkg (Arch, for one) can still build the package.
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  tar --owner=0 --group=0 --numeric-owner --exclude=./DEBIAN -C pkgroot -cJf "$tmp/data.tar.xz" .
+  tar --owner=0 --group=0 --numeric-owner -C pkgroot/DEBIAN -cJf "$tmp/control.tar.xz" .
+  printf '2.0\n' > "$tmp/debian-binary"
+  rm -f "$OUT_DIR/$DEB_NAME"
+  ( cd "$tmp" && ar rc "$OUT_DIR/$DEB_NAME" debian-binary control.tar.xz data.tar.xz )
+  echo "built without dpkg-deb: $OUT_DIR/$DEB_NAME"
+  ar t "$OUT_DIR/$DEB_NAME"
+fi
