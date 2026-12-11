@@ -2,6 +2,9 @@
 
 ## 1.3.32
 
+- Track report: a second click while a report was still being analysed no
+  longer starts a second export, and a decoding failure is reported instead of
+  killing the app.
 - The standalone app has an icon: the theatre mask on a dark teal tile, as a
   full 16-1024 px `.icns` for macOS (the previous build had an empty
   `CFBundleIconFile`, so Finder, the Dock and the bundle showed the generic
