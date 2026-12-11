@@ -1,0 +1,38 @@
+# Build LudensScope-windows.exe from an existing build directory.
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 1.3.32
+#
+# Needs NSIS (makensis.exe) installed and a Release build in .\build .
+param(
+    [Parameter(Mandatory = $true)][string]$Version
+)
+
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $PSScriptRoot
+Push-Location $root
+
+try {
+    if (-not (Test-Path "build\LudensScope_artefacts\Release\VST3\LudensScope.vst3")) {
+        throw "no Release build in .\build - run cmake --build build --config Release first"
+    }
+
+    $template = Get-Content (Join-Path $PSScriptRoot "package-windows.nsi") -Raw
+    $script = $template.Replace("__VERSION__", $Version).Replace("__VERSION4__", "$Version.0")
+    Set-Content -Path "LudensScope.nsi" -Value $script -Encoding UTF8
+
+    $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+    if (-not (Test-Path $makensis)) { $makensis = "C:\Program Files\NSIS\makensis.exe" }
+    if (-not (Test-Path $makensis)) { throw "makensis.exe not found - install NSIS first" }
+
+    & $makensis "LudensScope.nsi"
+    if (-not (Test-Path "LudensScope-windows.exe")) {
+        throw "makensis finished without producing LudensScope-windows.exe"
+    }
+
+    Get-FileHash "LudensScope-windows.exe" -Algorithm SHA256 |
+        Format-List Algorithm, Hash, Path
+}
+finally {
+    Pop-Location
+}
