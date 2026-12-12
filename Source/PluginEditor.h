@@ -450,6 +450,9 @@ private:
 
     juce::Rectangle<int> leftColumnBounds;
     juce::Rectangle<int> waterfallDivider;
+    // Share of the analysis column taken by the box under the spectrum. It was
+    // the waterfall's split and is the oscilloscope's now; the name is kept
+    // because it is the key this value is saved under.
     float waterfallRatio = 0.32f;
     bool draggingDivider = false;
 
