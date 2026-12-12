@@ -19,7 +19,11 @@ try {
 
     # Same trap as on macOS: the version in the exe comes from the CMake cache,
     # so a build directory left on an older release would ship the wrong number.
-    $builtVersion = (Get-Item "build\LudensScope_artefacts\Release\Standalone\LudensScope.exe").VersionInfo.FileVersion
+    # Read the cache rather than the exe metadata: JUCE writes its own version
+    # resource, and a stale one there would fail the check for the wrong reason.
+    $cacheLine = Select-String -Path "build\CMakeCache.txt" -Pattern "^LUDENSCOPE_VERSION:" |
+                 Select-Object -First 1
+    $builtVersion = if ($cacheLine) { ($cacheLine.Line -split "=")[-1] } else { "" }
     if ($builtVersion -ne $Version) {
         throw "artefact says version '$builtVersion' but this package is '$Version' - reconfigure with -DLUDENSCOPE_VERSION=$Version and rebuild"
     }
