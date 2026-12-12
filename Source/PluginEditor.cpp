@@ -1277,7 +1277,37 @@ void LudensScopeEditor::timerCallback()
 
     if (audioActive)
     {
-        spectrumView.setData (analyzer.levels().data(), analyzer.peaks().data());
+        // Average time: one-pole smoothing over seconds. At 0 the live curve is
+        // passed straight through; at 5-10 s the peaks from single notes melt
+        // away and what is left is the tonal balance.
+        static constexpr float averageSeconds[] = { 0.0f, 1.0f, 3.0f, 5.0f, 10.0f };
+        const float tau = averageSeconds[juce::jlimit (0, 4, averageTimeIndex)];
+        const auto& live = analyzer.levels();
+
+        if (tau <= 0.0f)
+        {
+            averageCurveValid = false;
+            spectrumView.setData (live.data(), analyzer.peaks().data());
+        }
+        else
+        {
+            const float dt = 1.0f / 30.0f;
+            const float alpha = 1.0f - std::exp (-dt / tau);
+
+            if (! averageCurveValid)
+            {
+                averageCurve = live;
+                averageCurveValid = true;
+            }
+            else
+            {
+                for (size_t i = 0; i < averageCurve.size(); ++i)
+                    averageCurve[i] += alpha * (live[i] - averageCurve[i]);
+            }
+
+            spectrumView.setData (averageCurve.data(), analyzer.peaks().data());
+        }
+
         spectrumView.repaint();
     }
 }
@@ -1579,6 +1609,12 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addItem (722, "0 VU = -20 dBFS (SMPTE)", full, vuZeroDbfs == -20);
 
     displayMenu.addSeparator();
+    static const char* const averageLabels[] = { "Off", "1 s", "3 s", "5 s", "10 s" };
+
+    displayMenu.addSectionHeader ("Average time");
+    for (int i = 0; i < 5; ++i)
+        displayMenu.addItem (745 + i, averageLabels[i], true, averageTimeIndex == i);
+
     displayMenu.addItem (760, "Fullscreen FFT  (E)", true, fftExpanded);
     displayMenu.addItem (761, "Reference in fullscreen", full, fullscreenReference);
 
@@ -1682,6 +1718,15 @@ void LudensScopeEditor::applyFftMenu (int result)
     if (result == 660)
     {
         showHelp();
+        return;
+    }
+
+    if (result >= 745 && result <= 749)
+    {
+        averageTimeIndex = result - 745;
+        averageCurveValid = false;
+        saveViewSettings();
+        repaint();
         return;
     }
 
@@ -2301,6 +2346,8 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
     genreSleeveSlopeIndex = genresleeve::clampSlope (settings.genreSleeveSlope);
     showReferenceCurve = settings.referenceCurve != 0;
     sleeveOnReference = settings.sleeveOnReference != 0;
+    averageTimeIndex = juce::jlimit (0, 4, settings.averageTimeIndex);
+    averageCurveValid = false;
     spectrumView.setShowReferenceCurve (showReferenceCurve);
 
     applyGenreVisibility();
@@ -2408,6 +2455,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.genreSleeveSlope = genreSleeveSlopeIndex;
     settings.referenceCurve = showReferenceCurve ? 1 : 0;
     settings.sleeveOnReference = sleeveOnReference ? 1 : 0;
+    settings.averageTimeIndex = averageTimeIndex;
     settings.oscWindow = oscilloscopeView.getWindowSamples();
     settings.oscGain = oscilloscopeView.getVerticalGain();
 

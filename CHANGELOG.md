@@ -46,6 +46,10 @@
   than for one instrument - a bass and a kick overlap by nature, so "SNARE
   250-500 Hz" was simply mislabelled - and the help page says where every cut
   point comes from.
+- OPTIONS -> Display has an Average time switch (off, 1, 3, 5, 10 s): the
+  spectrum is averaged over seconds instead of frames, the way iZotope's
+  Tonal Balance Control does it, so individual notes stop defining the curve
+  and the tonal balance does.
 - The waterfall and the oscilloscope swapped places: the scope is now the
   resizable box under the spectrum (drag its divider), and the waterfall is a
   fixed strip in the bottom row. That row - VU, stereo image, waterfall - is the

@@ -236,6 +236,10 @@ public:
         int genreSleeveSlope = 0;
         int referenceCurve = 0;     // dashed REF spectrum; opt-in
         int sleeveOnReference = 1;  // genre sleeve sits on the loaded REF
+        // Spectrum average time: 0 off, 1 = 1 s, 2 = 3 s, 3 = 5 s, 4 = 10 s.
+        // Long windows turn the curve into a tonal-balance reading instead of
+        // a per-frame transient display (iZotope call this "Average Time").
+        int averageTimeIndex = 0;
     };
 
     ViewSettings getViewSettings() const noexcept { return viewSettingsValue; }

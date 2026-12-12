@@ -33,6 +33,7 @@ These settings change how the picture is drawn, not how it is measured.
 
 - Waterfall speed: how quickly the spectrogram slides. Fast for movement, Slow for the overall shape of a long section.
 - VU input smoothing: how quickly the VU needle follows the signal. Fast is honest, Extra smooth is for watching the average level.
+- Average time: how long the spectrum is averaged before it is drawn. Off is the live curve; 5 or 10 seconds turn it into a tonal-balance reading, where the peaks of individual notes melt away and only the long-term shape is left. This is the same idea iZotope call Average Time in Tonal Balance Control, and they suggest five seconds or longer for judging balance.
 - Difference shading: colours the gap between your curve and another curve, so you see where you are above it and where you are under. The source can be your snapshot, the loaded REF file, or the running average.
 - Peak markers: marks the highest point each band has reached, so a short peak does not disappear between frames.
 - Side (M/S) curve: shows the side signal on its own, which is where the width and the stereo effects live.

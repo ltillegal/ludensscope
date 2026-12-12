@@ -474,6 +474,12 @@ private:
     float truePeakDb = -100.0f;
     float truePeakHoldDb = -100.0f;
     int truePeakHoldTicks = 0;
+    // Average-time curve: the displayed spectrum can be smoothed over seconds
+    // instead of frames, so the shape reads as tonal balance rather than as a
+    // transient display. 0 = off.
+    int averageTimeIndex = 0;
+    std::array<float, SpectrumAnalyzer::numBins> averageCurve {};
+    bool averageCurveValid = false;
     int samplePeakHoldTicks = 0;
     float samplePeakDb = -100.0f;
     float correlation = 0.0f;
