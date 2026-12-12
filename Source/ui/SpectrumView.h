@@ -422,7 +422,7 @@ public:
         theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         auto area = bounds.reduced (12.0f);
-        auto titleRow = area.removeFromTop (16.0f);
+        auto titleRow = area.removeFromTop (headerHeight);
 
         g.setFont (theme::detailFont (10.5f, uiScale));
         g.setColour (theme::textDim);
@@ -1249,7 +1249,7 @@ private:
     {
         const auto titleRow = getLocalBounds().toFloat()
                                   .reduced (12.0f)
-                                  .removeFromTop (16.0f);
+                                  .removeFromTop (headerHeight);
         const float s = uiScale;
 
         genreChipArea = {};
@@ -1272,6 +1272,10 @@ private:
         genreChipLeftArea = genreChipArea.withWidth (arrowWidth);
         genreChipRightArea = genreChipArea.withTrimmedLeft (genreChipArea.getWidth() - arrowWidth);
     }
+
+    // The genre chip is the tallest thing in the header, so the header grew to
+    // give it room instead of letting it squeeze the title text.
+    static constexpr float headerHeight = 21.0f;
 
     void drawGenreChip (juce::Graphics& g) const
     {
@@ -1319,7 +1323,7 @@ private:
         const auto text = genreChipArea.withTrimmedLeft (genreChipLeftArea.getWidth())
                                        .withTrimmedRight (genreChipRightArea.getWidth());
 
-        const auto font = theme::labelFont (9.2f * s);
+        const auto font = theme::labelFont (11.0f * s);
         const auto name = gp != nullptr ? juce::String (gp->label).toUpperCase()
                                         : juce::String ("GENRES OFF");
         const float nameWidth = juce::GlyphArrangement::getStringWidth (font, name);
