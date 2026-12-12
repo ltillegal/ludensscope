@@ -80,5 +80,20 @@ Description: Stereo audio analyzer (VST3, CLAP, standalone)
 CONTROL
 
 mkdir -p "$OUT_DIR"
-dpkg-deb --build --root-owner-group pkgroot "$OUT_DIR/$DEB_NAME"
-dpkg-deb -f "$OUT_DIR/$DEB_NAME" Package Version Architecture
+if command -v dpkg-deb >/dev/null 2>&1; then
+  dpkg-deb --build --root-owner-group pkgroot "$OUT_DIR/$DEB_NAME"
+  dpkg-deb -f "$OUT_DIR/$DEB_NAME" Package Version Architecture
+else
+  # Arch and friends ship no dpkg, and a .deb is just an ar archive of
+  # debian-binary, control.tar.xz and data.tar.xz. Building it by hand keeps
+  # the local packaging flow identical to the one CI runs.
+  tmp_dir="$(mktemp -d)"
+  printf '2.0\n' > "$tmp_dir/debian-binary"
+  ( cd pkgroot/DEBIAN && tar -cJf "$tmp_dir/control.tar.xz" . )
+  tar -cJf "$tmp_dir/data.tar.xz" --exclude=./DEBIAN -C pkgroot .
+  rm -f "$OUT_DIR/$DEB_NAME"
+  ar rcs "$OUT_DIR/$DEB_NAME" \
+     "$tmp_dir/debian-binary" "$tmp_dir/control.tar.xz" "$tmp_dir/data.tar.xz"
+  rm -rf "$tmp_dir"
+  echo "$OUT_DIR/$DEB_NAME ($DEB_ARCH, ar fallback - no dpkg-deb here)"
+fi
