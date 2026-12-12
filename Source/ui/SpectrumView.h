@@ -1259,11 +1259,25 @@ private:
         if (! genreFeatureEnabled)
             return;
 
-        // The chip lives inside the header band: it fills the row top to bottom
-        // without growing it, so the plot never moves.
+        // The chip is as wide as the longest genre name needs, so it never
+        // resizes while you cycle through profiles, and it stays inside the
+        // header band so growing it cannot push the plot down.
         const float arrowWidth = 20.0f * s;
-        const float maxWidth = juce::jmax (150.0f * s, titleRow.getWidth() * 0.55f);
-        const float chipWidth = juce::jmin (260.0f * s, maxWidth);
+        const auto chipFont = theme::labelFont (9.8f * s);
+        float widestName = 0.0f;
+
+        for (int i = 0; i < genreprofiles::count(); ++i)
+        {
+            const auto* profile = genreprofiles::all[i];
+
+            if (profile != nullptr)
+                widestName = juce::jmax (widestName,
+                                         juce::GlyphArrangement::getStringWidth (
+                                             chipFont, juce::String (profile->label).toUpperCase()));
+        }
+
+        const float maxWidth = juce::jmax (120.0f * s, titleRow.getWidth() * 0.55f);
+        const float chipWidth = juce::jmin (widestName + 2.0f * arrowWidth + 16.0f * s, maxWidth);
         const float chipHeight = titleRow.getHeight();
 
         genreChipArea = juce::Rectangle<float> (titleRow.getCentreX() - chipWidth * 0.5f,
@@ -1275,9 +1289,7 @@ private:
         genreChipRightArea = genreChipArea.withTrimmedLeft (genreChipArea.getWidth() - arrowWidth);
     }
 
-    // The header is sized by the chip, not the other way round: the pill is
-    // the control, so it gets the height and the title text stays centred.
-    static constexpr float headerHeight = 24.0f;
+    static constexpr float headerHeight = 16.0f;
 
     void drawGenreChip (juce::Graphics& g) const
     {
@@ -1325,7 +1337,7 @@ private:
         const auto text = genreChipArea.withTrimmedLeft (genreChipLeftArea.getWidth())
                                        .withTrimmedRight (genreChipRightArea.getWidth());
 
-        const auto font = theme::labelFont (11.5f * s);
+        const auto font = theme::labelFont (9.8f * s);
         const auto name = gp != nullptr ? juce::String (gp->label).toUpperCase()
                                         : juce::String ("GENRES OFF");
         const float nameWidth = juce::GlyphArrangement::getStringWidth (font, name);
