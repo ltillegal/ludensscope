@@ -28,9 +28,17 @@ struct GuidePreset
 //   sub bass 20-60 Hz, bass 60-200 Hz ......... Mastering The Mix EQ cheat sheet
 //   kick bottom 50-100, roundness 100-250,
 //   snare body 150-250 Hz ...................... Gearspace mixing-frequencies
-//   voice intelligibility 2.5-5 kHz ............ iZotope, Dave Moulton
-//   bass fundamentals 41-294 Hz ................ MIT 21M.380 table
+//   kick 60-100 fundamental, 100-250 body,
+//   250-600 cardboard ......................... fadelabs frequency map (2024)
+//   voice intelligibility 2.5-5 kHz,
+//   vocal presence 2.5-4.5 kHz ................. iZotope; Guitar Center;
+//                                                Sweetwater (2024)
+//   bass fundamentals 41-294 Hz ................ MIT 21M.380; Focal Press ch.10
 //   fundamental ranges per instrument .......... Sound On Sound, Dec 2012
+//
+// The 2012 chart is kept on purpose: it lists fundamental frequencies, which do
+// not age (a bass string has not moved since). What does age is genre practice,
+// and that is not taken from any chart - the four modern sets are measured.
 //
 // The four modern sets below (Drill, Phonk, Hyperpop, Slap House) are different
 // in kind: their cut points come from the calibrated genre profiles, measured
