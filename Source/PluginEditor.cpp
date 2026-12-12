@@ -472,6 +472,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     // into a control that competed with the title, so it moved to the rail.
     genreButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     genreButton.setColour (juce::TextButton::textColourOffId, theme::text);
+    genreButton.setClickingTogglesState (false);
     genreButton.setTooltip ("Genre sleeve: click to pick a profile, right-click for sleeve settings");
     genreButton.onClick = [this] { if (genreFeatureEnabled()) spectrumView.openGenreMenu (&genreButton); };
     addAndMakeVisible (genreButton);
@@ -3057,8 +3058,12 @@ void LudensScopeEditor::updateGenreButton()
     genreButton.setButtonText (on ? juce::String (genreprofiles::all[genreProfileIndex]->label)
                                        .toUpperCase()
                                  : juce::String ("GENRE"));
-    genreButton.setColour (juce::TextButton::buttonColourId,
-                           on ? theme::panel.brighter (0.10f) : theme::panel);
+
+    // The look and feel paints a "on" TextButton in the sleeve's own colour -
+    // theme::accent is the corridor and the median line in the plot - so the
+    // rail control and the drawn band read as the same thing. Toggling here is
+    // purely visual; clicking still opens the menu.
+    genreButton.setToggleState (on, juce::dontSendNotification);
 }
 
 void LudensScopeEditor::applyGenreVisibility()
