@@ -1262,8 +1262,8 @@ private:
         // The chip lives inside the header band: it fills the row top to bottom
         // without growing it, so the plot never moves.
         const float arrowWidth = 20.0f * s;
-        const float maxWidth = juce::jmax (120.0f * s, titleRow.getWidth() * 0.42f);
-        const float chipWidth = juce::jmin (172.0f * s, maxWidth);
+        const float maxWidth = juce::jmax (150.0f * s, titleRow.getWidth() * 0.55f);
+        const float chipWidth = juce::jmin (260.0f * s, maxWidth);
         const float chipHeight = titleRow.getHeight();
 
         genreChipArea = juce::Rectangle<float> (titleRow.getCentreX() - chipWidth * 0.5f,
