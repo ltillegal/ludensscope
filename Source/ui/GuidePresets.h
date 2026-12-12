@@ -46,16 +46,20 @@ struct GuidePreset
 inline const std::vector<GuidePreset>& guidePresets()
 {
     static const std::vector<GuidePreset> presets = {
+        // General makes no instrument claims at all: it is the map you use
+        // before you know what is in the track, so the names are the bands
+        // themselves. The instrument hints live in the genre sets, where the
+        // sources and the measurements actually support them.
         { "General", {
             { "SUB",     20.0f,    60.0f },
-            { "KICK",    60.0f,   150.0f },
-            { "SNARE",  150.0f,   250.0f },
+            { "BASS",    60.0f,   120.0f },
+            { "LOW",    120.0f,   250.0f },
             { "LOWMID", 250.0f,   500.0f },
-            { "VOCAL",  500.0f,  1500.0f },
-            { "VOX PRS",1500.0f,  3000.0f },
-            { "PRES",  3000.0f,  6000.0f },
-            { "AIR",   6000.0f, 12000.0f },
-            { "SPARK",12000.0f, 20000.0f },
+            { "MID",    500.0f,  1000.0f },
+            { "UPMID", 1000.0f,  2500.0f },
+            { "PRES",  2500.0f,  5000.0f },
+            { "HIMID", 5000.0f, 10000.0f },
+            { "AIR",  10000.0f, 20000.0f },
         } },
         { "EDM", {
             { "SUB",     20.0f,    50.0f },
