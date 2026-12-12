@@ -21,9 +21,21 @@ try {
     $script = $template.Replace("__VERSION__", $Version).Replace("__VERSION4__", "$Version.0")
     Set-Content -Path "LudensScope.nsi" -Value $script -Encoding UTF8
 
-    $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
-    if (-not (Test-Path $makensis)) { $makensis = "C:\Program Files\NSIS\makensis.exe" }
-    if (-not (Test-Path $makensis)) { throw "makensis.exe not found - install NSIS first" }
+    # NSIS is not always installed into Program Files: the local Windows box
+    # keeps it in C:\tools, and a portable copy is often on PATH.
+    $candidates = @(
+        "C:\Program Files (x86)\NSIS\makensis.exe",
+        "C:\Program Files\NSIS\makensis.exe",
+        "C:\tools\nsis\makensis.exe",
+        "C:\tools\nsis\Bin\makensis.exe"
+    )
+    if ($env:NSIS_HOME) { $candidates = @(Join-Path $env:NSIS_HOME "makensis.exe") + $candidates }
+    $makensis = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $makensis) {
+        $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+    }
+    if (-not $makensis) { throw "makensis.exe not found - install NSIS or set NSIS_HOME" }
+    "using $makensis"
 
     & $makensis "LudensScope.nsi"
     if (-not (Test-Path "LudensScope-windows.exe")) {
