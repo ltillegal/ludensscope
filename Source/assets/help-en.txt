@@ -1,0 +1,77 @@
+## WHAT LUDENSCOPE IS
+LudensScope shows you what your mix is doing to the frequency range, the stereo field and the loudness, and it lets you hold a finished track next to yours while you work.
+There are two inputs. ORIG is the material you are working on, usually the track playing through the plug-in. REF is a reference file you load from disk, the one you want your track to sound like.
+The big curve is the spectrum: what is happening right now. The dashed REF curve is the same picture for the reference file, so the two can be compared without guessing.
+
+## THE BUTTONS ON THE RIGHT
+These are the main controls. Everything here is also available from OPTIONS, but the rail is faster.
+
+- OPTIONS: the full menu. FFT settings, display, reference, export, updates and this help page live there.
+- GUIDES: shows the placement guides, the faint zones that tell you where the fundamental of a kick, a snare, vocals and hats usually sit. Shift-click or Alt-click a zone to solo that band and hear only what lives there. A second click brings the rest back.
+- SPAN: zooms the frequency axis. It steps from the whole 20 Hz to 20 kHz down to a 10, 8, 6, 4, 2 and 1 octave window, so you can look closely at one part of the range.
+- SNAP: switches between the four snapshot slots A, B, C and D. A snapshot is a curve you stored to compare against later. The dots under the button show which slots are filled.
+- CAPTURE: stores the current average curve into the selected snapshot slot, replacing what was there.
+- FREEZE: stops the display where it is. The audio keeps playing and the meters hold their last picture, which is handy when you want to look at a moment that already passed.
+- UNDO: brings back what RESET just cleared. It only remembers one step.
+- RESET: clears the meters, the average curve and the counters, and starts measuring fresh.
+- FULL: the fullscreen spectrum. The plot fills the window and the small controls step out of the way. The same button, or E, or Esc, takes you back.
+- The meter on the right is the loudness meter: momentary and short-term loudness, true peak and the loudness range. The bar underneath is the VU, with the 0 VU reference you can change in OPTIONS.
+
+## FFT
+The FFT settings decide how the spectrum is measured. The defaults are chosen for music, and most people never need to touch them.
+
+- FFT size: how much audio goes into one measurement. A longer window sees frequency more precisely but reacts to transients more slowly; 2048 and 4096 are the usual picks for music, 1024 is sharper in time, 8192 and up are for looking at steady tones and noise.
+- Window: the shape applied to each block before measuring, which trades the width of a peak against the noise around it. Hann is the safe default, Blackman-Harris is calmer, flat-top is the most accurate for measuring the height of a peak, and the rest are variations on that trade.
+- Speed: how fast the curve falls back after a sound stops. Fast reacts to every hit and can look nervous, Slow is calm and easier to read, Medium sits between.
+- Tilt: tilts the whole curve so that music reads flatter than it actually measures. If you are used to analysers that look "straight" on music, this is why. +3 dB/oct is the usual setting for mixing, +4.5 is stronger, Off shows the measurement as it is.
+- Smoothing: softens the curve between neighbouring points. Light keeps detail, strong makes the overall shape obvious and hides narrow resonances. Use it to judge balance, turn it off to hunt for a problem frequency.
+- FFT overlap: how many measurements are averaged into one frame. Off is one measurement: the most responsive and the noisiest, best for spotting a click. 2x averages two, 4x averages four: the picture stops twitching and steady material reads as a stable shelf, but quick hits get softened.
+- Note grid: draws a line at every C note, so you can see whether a bass note sits where the musical note is. See the note on it below.
+
+## DISPLAY
+These settings change how the picture is drawn, not how it is measured.
+
+- Waterfall speed: how quickly the spectrogram slides. Fast for movement, Slow for the overall shape of a long section.
+- VU input smoothing: how quickly the VU needle follows the signal. Fast is honest, Extra smooth is for watching the average level.
+- Difference shading: colours the gap between your curve and another curve, so you see where you are above it and where you are under. The source can be your snapshot, the loaded REF file, or the running average.
+- Peak markers: marks the highest point each band has reached, so a short peak does not disappear between frames.
+- Side (M/S) curve: shows the side signal on its own, which is where the width and the stereo effects live.
+- Stereo field by band: a strip along the bottom that shows, band by band, how wide the material is. Something narrow in one band is often what makes a mix feel crowded.
+- Note grid: lines at C1 to C8. It is a ruler for tonal material, not a full piano grid: if a bass note lands on a line it is a C, and if it sits between two lines you can see how far off it is. Only the C notes are drawn, so use it for orientation rather than for reading chords.
+- REF curve: draws the reference as a dashed curve. Off by default, because some people prefer only the filled comparison.
+- Sleeve on REF: puts the GENRES sleeve on the reference file instead of on your own material.
+- Gain staging reference lines: marks the 0 VU line, with -18 dBFS (EBU) or -20 dBFS (SMPTE) as the reference.
+- Fullscreen FFT: the same as the FULL button.
+- Reference in fullscreen: keeps the REF curve visible when the spectrum goes fullscreen.
+
+## REFERENCE AND SNAPSHOTS
+- Loading: drop a file on the window and pick "Load as reference", or use OPTIONS, Reference. Four slots A to D hold four references, so you can keep a few targets ready.
+- PLAY and STOP: PLAY runs the reference and turns into play/pause while it plays; STOP stops it and keeps the position.
+- ORIG and REF: ORIG mutes the reference and lets your material play. REF makes the reference audible again. The reference transport keeps running either way, so switching does not lose your place.
+- LOOP: sets loop points, useful when you want the same eight bars on repeat while you compare.
+- Suggested EQ: turns the gap between your curve and the reference into a list of moves you can read, based on the REF file or on the genre corridor.
+- Curve presets: save the current target curve, load it back later, or delete it. This is how you keep a house curve between sessions.
+
+## GENRES
+GENRES is an experiment, switched on in OPTIONS, Experimental.
+It draws a sleeve: a corridor of where a genre usually sits, plus its median line. Pick a genre and the sleeve shows the shape that genre has in the measured material, while its level is anchored on what you are listening to, so you can see how far your track is from the genre's own balance.
+- RANGE moves the sleeve up and down; SLOPE tilts it around 1 kHz.
+- The corridor and the median can be hidden separately, if you only want one of them.
+- The profiles are measured from lossless masters. Three of them are newer: UK drill, drift phonk and hyperpop.
+
+## EXPORT
+- Snapshots (CSV): one row per band for the stored snapshots, for spreadsheets.
+- View (PNG): saves the window as it looks now.
+- Track report (PDF): analyses a file and writes the full picture: spectrum, loudness, true peak, stereo. It runs in the background, and a second click while one is being analysed does nothing, so a stray click cannot start a second export.
+
+## SYSTEM AUDIO
+The standalone can meter what the computer is playing, without a loopback device.
+On macOS 14.2 and newer it uses a Core Audio process tap, and asks only for the System Audio Recording permission. macOS 13 falls back to ScreenCaptureKit, which needs Screen Recording. If the button says the capture is off, click it once and grant the permission when the system asks; the first click after a fresh install is often just the request.
+On Windows it captures the selected output device through WASAPI loopback. On Linux it asks the system to share an output monitor, which depends on PipeWire or PulseAudio being present.
+
+## UPDATES AND PRO
+- The update check runs at start-up. When there is a new version, a banner shows what changed and offers the installer for your system. Later dismisses it for that version.
+- This is a free build with a PRO tier. The items marked [PRO] are the ones the full build unlocks, and the menu shows what is available.
+
+## ABOUT THE NOTE GRID
+The note grid is the feature people ask about most, so a word on why it looks the way it does. It draws only octave C lines, not all twelve notes. That makes it a quick ruler for tonal material and for checking whether a sub or a bass note is centred on a note at all, and it stays readable on a busy spectrum where twelve lines would turn into a wall. If you want a full note grid, say so; it is a known candidate for a future version.

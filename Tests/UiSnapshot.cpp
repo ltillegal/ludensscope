@@ -1371,6 +1371,30 @@ int main (int argc, char** argv)
                          panelImage.getWidth(), panelImage.getHeight());
         }
 
+        // HELP: the page behind OPTIONS -> About, both languages.
+        {
+            auto writeHelpShot = [&] (const char* name)
+            {
+                const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+                const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (name);
+                file.deleteFile();
+
+                if (auto stream = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream()))
+                {
+                    juce::PNGImageFormat png;
+                    png.writeImageToStream (image, *stream);
+                    std::printf ("wrote %s\n", file.getFullPathName().toRawUTF8());
+                }
+            };
+
+            scopeEditor->showHelp();
+            scopeEditor->setHelpLanguageForTesting (0);
+            writeHelpShot ("docs/help-preview-en.png");
+            scopeEditor->setHelpLanguageForTesting (1);
+            writeHelpShot ("docs/help-preview-ru.png");
+            scopeEditor->closeHelp();
+        }
+
         scopeEditor->closeGenreSleevePanelForTesting();
         scopeEditor->setShowReferenceCurveForTesting (false);
         scopeEditor->setFullscreenForTesting (false);

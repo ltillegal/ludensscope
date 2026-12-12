@@ -746,6 +746,9 @@ void LudensScopeEditor::resized()
     if (genreSleevePanel != nullptr)
         closeGenreSleevePanel();
 
+    if (helpOverlay != nullptr)
+        helpOverlay->setBounds (getLocalBounds());
+
     auto r = getLocalBounds().reduced (14);
 
     const float scaleW = (float) getWidth() / 1060.0f;
@@ -1592,6 +1595,9 @@ void LudensScopeEditor::showFftMenu()
                             : juce::String ("Check for updates..."),
                   true, false);
 
+    menu.addItem (660, "About LudensScope  v" + juce::String (LUDENSCOPE_VERSION_STRING)
+                           + "   (help)", true, false);
+
     if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
     {
         const juce::String systemAudioLabel =
@@ -1620,6 +1626,12 @@ void LudensScopeEditor::applyFftMenu (int result)
     if (result == 640)
     {
         showUnlockDialog();
+        return;
+    }
+
+    if (result == 660)
+    {
+        showHelp();
         return;
     }
 
@@ -3081,6 +3093,36 @@ void LudensScopeEditor::showGenreSleevePanel (juce::Point<int> screenPosition)
 
     genreSleevePanel = std::move (panel);
     genreSleeveDismissLayer = std::move (layer);
+}
+
+void LudensScopeEditor::showHelp()
+{
+    closeHelp();
+
+    auto overlay = std::make_unique<HelpOverlay> ("v" + juce::String (LUDENSCOPE_VERSION_STRING),
+                                                  uiScale);
+    overlay->onClose = [this] { closeHelp(); };
+    overlay->onLanguageChanged = [this]
+    {
+        if (helpOverlay != nullptr)
+            saveViewSettings();
+    };
+
+    addAndMakeVisible (*overlay);
+    overlay->setBounds (getLocalBounds());
+    overlay->toFront (true);
+    overlay->grabKeyboardFocus();
+
+    helpOverlay = std::move (overlay);
+}
+
+void LudensScopeEditor::closeHelp()
+{
+    if (helpOverlay == nullptr)
+        return;
+
+    helpOverlay.reset();
+    repaint();
 }
 
 void LudensScopeEditor::closeGenreSleevePanel()

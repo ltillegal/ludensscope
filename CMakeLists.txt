@@ -34,7 +34,9 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_binary_data(LudensScopeBinaryData SOURCES
-  Source/assets/ludens_logo.png)
+  Source/assets/ludens_logo.png
+  Source/assets/help-en.txt
+  Source/assets/help-ru.txt)
 
 set(LUDENSCOPE_FORMATS VST3 AU Standalone)
 if(APPLE OR WIN32)

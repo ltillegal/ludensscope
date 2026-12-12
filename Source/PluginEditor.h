@@ -17,6 +17,7 @@
 #include "dsp/StereoFieldAnalyzer.h"
 #include "dsp/TruePeakDetector.h"
 #include "ui/GenreSleevePanel.h"
+#include "ui/HelpOverlay.h"
 #include "ui/MeterPanel.h"
 #include "ui/OscilloscopeView.h"
 #include "ui/SpectrogramView.h"
@@ -165,10 +166,20 @@ public:
 
     bool isGenreSleevePanelOpen() const noexcept { return genreSleevePanel != nullptr; }
     void closeGenreSleevePanelForTesting() { closeGenreSleevePanel(); }
+    void setHelpLanguageForTesting (int language)
+    {
+        if (helpOverlay != nullptr)
+            helpOverlay->setLanguage (language);
+    }
     void setRangeForTesting (float lowHz, float highHz) { applyRange (lowHz, highHz); }
     void cycleGenreForTesting (int delta) { cycleGenre (delta); }
     int genreProfileForTesting() const noexcept { return genreProfileIndex; }
    #endif
+
+    // Help page behind OPTIONS -> About.
+    void showHelp();
+    void closeHelp();
+    bool isHelpVisible() const noexcept { return helpOverlay != nullptr; }
 
     // User-facing scale change: grows the window when the requested scale does
     // not fit, so the layout never has to shrink individual panels.
@@ -359,6 +370,7 @@ private:
     bool sleeveOnReference = true;
     std::unique_ptr<GenreSleevePanel> genreSleevePanel;
     std::unique_ptr<GenreSleeveDismissLayer> genreSleeveDismissLayer;
+    std::unique_ptr<HelpOverlay> helpOverlay;
     bool hasReferenceBand = false;
     juce::String referenceBandPath;
     std::array<float, SpectrumAnalyzer::numBins> referenceLow {};
