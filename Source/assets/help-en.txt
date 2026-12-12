@@ -58,7 +58,7 @@ GENRES is an experiment, switched on in OPTIONS, Experimental.
 It draws a sleeve: a corridor of where a genre usually sits, plus its median line. Pick a genre and the sleeve shows the shape that genre has in the measured material, while its level is anchored on what you are listening to, so you can see how far your track is from the genre's own balance.
 - RANGE moves the sleeve up and down; SLOPE tilts it around 1 kHz.
 - The corridor and the median can be hidden separately, if you only want one of them.
-- The profiles are measured from lossless masters. Six of them are newer: UK drill, drift phonk, hyperpop, slap house, speech and lo-fi. LO-FI is the clearest of them all: it carries 6 dB more than hip-hop around 80 Hz and drops 15 dB by 16 kHz, which is the tape-and-vinyl top end in numbers. SPEECH is measured from spoken word recorded three different ways - a studio corpus on two microphones, a radio drama, and voice-over takes - so its top end is still closer to microphone noise than to voice, but it is no longer one microphone's noise.
+- The profiles are measured from lossless masters. Six of them are newer: UK drill, drift phonk, hyperpop, slap house, speech and lo-fi. LO-FI is the clearest of them all: it carries about 5 dB more than hip-hop around 80 Hz and drops 9 dB by 12 kHz, which is the tape-and-vinyl top end in numbers. SPEECH is measured from spoken word recorded three different ways - a studio corpus on two microphones, a radio drama, and voice-over takes - so its top end is still closer to microphone noise than to voice, but it is no longer one microphone's noise.
 
 ## EXPORT
 - Snapshots (CSV): one row per band for the stored snapshots, for spreadsheets.

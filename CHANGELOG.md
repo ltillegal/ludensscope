@@ -56,8 +56,8 @@
   height of the reference panel, so the strip and the analysis band line up.
 - Four new genre profiles ship with this build: UK drill, drift phonk,
   hyperpop, slap house, speech and lo-fi, so `GENRES` now cycles 24. They were
-  calibrated from 219 lossless files - 32 drill, 35 phonk, 40 hyperpop, 25 slap
-  house, 74 spoken-word recordings and 13 lo-fi beats - measured with
+  calibrated from 253 lossless files - 32 drill, 35 phonk, 40 hyperpop, 25 slap
+  house, 74 spoken-word recordings and 47 lo-fi beats - measured with
   `LudensScopeAnalyze --spectrum`. Lossy files were refused on purpose: an
   mp3 320 reads 4-7 dB low in the top octave and would tilt the profile.
   `Tools/make_genre_header.py` now generates `GenreProfiles.h`, so the
