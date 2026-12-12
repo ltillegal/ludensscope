@@ -1259,13 +1259,12 @@ private:
         if (! genreFeatureEnabled)
             return;
 
-        // The chip is taller than the header it lives in: it hangs into the plot
-        // instead of forcing the header to grow, so the title row keeps its
-        // height and the pill still reads as a target.
+        // The chip lives inside the header band: it fills the row top to bottom
+        // without growing it, so the plot never moves.
         const float arrowWidth = 20.0f * s;
         const float maxWidth = juce::jmax (120.0f * s, titleRow.getWidth() * 0.42f);
         const float chipWidth = juce::jmin (172.0f * s, maxWidth);
-        const float chipHeight = 26.0f * s;
+        const float chipHeight = titleRow.getHeight();
 
         genreChipArea = juce::Rectangle<float> (titleRow.getCentreX() - chipWidth * 0.5f,
                                                 titleRow.getY(),
@@ -1324,7 +1323,7 @@ private:
         const auto text = genreChipArea.withTrimmedLeft (genreChipLeftArea.getWidth())
                                        .withTrimmedRight (genreChipRightArea.getWidth());
 
-        const auto font = theme::labelFont (11.0f * s);
+        const auto font = theme::labelFont (9.8f * s);
         const auto name = gp != nullptr ? juce::String (gp->label).toUpperCase()
                                         : juce::String ("GENRES OFF");
         const float nameWidth = juce::GlyphArrangement::getStringWidth (font, name);
