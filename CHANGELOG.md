@@ -25,7 +25,7 @@
 - Update notes join wrapped Markdown lines; Linux updates pick the exact
   `linux.deb` / `linux-arm64.deb` asset.
 - `GENRES` is a fullscreen-FFT experiment (`OPTIONS -> Experimental ->
-  Genres`): a centred `< HOUSE >` chip cycles the 21 profiles and the name
+  Genres`): a centred `< HOUSE >` chip cycles the 22 profiles and the name
   opens the list. The sleeve (p10-p90 corridor plus its median) runs from
   20 Hz to 20 kHz, keeps the genre's shape and sits on the loaded REF track
   (or on a slow average of the live curve when no REF is loaded; `OPTIONS ->
@@ -39,9 +39,10 @@
   separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and reset. `SNAP`
   replaced the rail `GENRES` button and cycles snapshot slots A-D with per-slot
   indicators.
-- Three new genre profiles ship with this build: UK drill, drift phonk and
-  hyperpop, so `GENRES` now cycles 21. They were calibrated from 89 lossless
-  tracks - 32 drill, 35 phonk and 40 hyperpop - measured with
+- Four new genre profiles ship with this build: UK drill, drift phonk,
+  hyperpop and slap house, so `GENRES` now cycles 22. They were calibrated from
+  127 lossless tracks - 32 drill, 35 phonk, 40 hyperpop and 20 slap house -
+  measured with
   `LudensScopeAnalyze --spectrum`. Lossy files were refused on purpose: an
   mp3 320 reads 4-7 dB low in the top octave and would tilt the profile.
   `Tools/make_genre_header.py` now generates `GenreProfiles.h`, so the

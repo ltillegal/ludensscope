@@ -57,7 +57,7 @@ GENRES is an experiment, switched on in OPTIONS, Experimental.
 It draws a sleeve: a corridor of where a genre usually sits, plus its median line. Pick a genre and the sleeve shows the shape that genre has in the measured material, while its level is anchored on what you are listening to, so you can see how far your track is from the genre's own balance.
 - RANGE moves the sleeve up and down; SLOPE tilts it around 1 kHz.
 - The corridor and the median can be hidden separately, if you only want one of them.
-- The profiles are measured from lossless masters. Three of them are newer: UK drill, drift phonk and hyperpop.
+- The profiles are measured from lossless masters. Four of them are newer: UK drill, drift phonk, hyperpop and slap house.
 
 ## EXPORT
 - Snapshots (CSV): one row per band for the stored snapshots, for spreadsheets.

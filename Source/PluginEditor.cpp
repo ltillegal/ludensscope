@@ -2456,7 +2456,8 @@ void LudensScopeEditor::showGuidesMenu()
         { "GENERAL", "General", nullptr },
         { "URBAN",  "Hip-Hop", "Drill", "Phonk", "Hyperpop", "R&B", "Lo-Fi", nullptr },
         { "BAND",   "Pop", "Rock", "Metal", "Acoustic", nullptr },
-        { "OTHER",  "EDM", "Jazz", "Orchestral", nullptr },
+        { "ELECTRONIC", "EDM", "Slap House", nullptr },
+        { "OTHER",  "Jazz", "Orchestral", nullptr },
     };
 
     const auto indexForName = [&presets] (const char* name) -> int

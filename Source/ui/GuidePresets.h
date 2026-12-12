@@ -142,6 +142,15 @@ inline const std::vector<GuidePreset>& guidePresets()
             { "AIR",   5000.0f, 11000.0f },
             { "SPARK", 11000.0f, 20000.0f },
         } },
+        { "Slap House", {
+            { "SUB",     20.0f,    50.0f },
+            { "KICK",    50.0f,   110.0f },
+            { "BASS",   110.0f,   250.0f },
+            { "SNARE",  250.0f,   600.0f },
+            { "VOX",    600.0f,  2000.0f },
+            { "PRES",  2000.0f,  6000.0f },
+            { "AIR",   6000.0f, 20000.0f },
+        } },
         { "R&B", {
             { "SUB",     20.0f,    50.0f },
             { "808",     50.0f,   100.0f },
