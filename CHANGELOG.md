@@ -48,8 +48,8 @@
   point comes from.
 - Four new genre profiles ship with this build: UK drill, drift phonk,
   hyperpop, slap house and speech, so `GENRES` now cycles 23. They were
-  calibrated from 169 lossless files - 32 drill, 35 phonk, 40 hyperpop, 25 slap
-  house and 37 spoken-word recordings - measured with
+  calibrated from 191 lossless files - 32 drill, 35 phonk, 40 hyperpop, 25 slap
+  house and 59 spoken-word recordings - measured with
   `LudensScopeAnalyze --spectrum`. Lossy files were refused on purpose: an
   mp3 320 reads 4-7 dB low in the top octave and would tilt the profile.
   `Tools/make_genre_header.py` now generates `GenreProfiles.h`, so the
