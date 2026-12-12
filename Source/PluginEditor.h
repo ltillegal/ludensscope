@@ -471,6 +471,8 @@ private:
     bool frozen = false;
     float truePeakDb = -100.0f;
     float truePeakHoldDb = -100.0f;
+    int truePeakHoldTicks = 0;
+    int samplePeakHoldTicks = 0;
     float samplePeakDb = -100.0f;
     float correlation = 0.0f;
     int truePeakOvers = 0;

@@ -1082,15 +1082,42 @@ void LudensScopeEditor::timerCallback()
     if (blockTruePeak > 1.0f)
         ++truePeakOvers;
 
-    constexpr float peakReleasePerTick = 0.35f;
+    // Peak ballistics: instant attack, half a second of hold, then a slow
+    // fall. Without the hold the readout jumped on every transient and slid
+    // straight back, which read as a stroboscope rather than a peak meter.
+    constexpr float peakReleasePerTick = 0.12f;  // 3.6 dB/s at the 30 Hz tick
+    constexpr int peakHoldTicks = 15;            // 0.5 s
 
     const float truePeakTarget = juce::Decibels::gainToDecibels (blockTruePeak, -100.0f);
     const float samplePeakTarget = juce::Decibels::gainToDecibels (blockSamplePeak, -100.0f);
 
-    // Peak ballistics: instant attack, slow release; the "max" value is the
-    // session maximum and never decays, so the readout stops jittering.
-    truePeakDb = std::max (truePeakTarget, truePeakDb - peakReleasePerTick);
-    samplePeakDb = std::max (samplePeakTarget, samplePeakDb - peakReleasePerTick);
+    if (truePeakTarget >= truePeakDb)
+    {
+        truePeakDb = truePeakTarget;
+        truePeakHoldTicks = peakHoldTicks;
+    }
+    else if (truePeakHoldTicks > 0)
+    {
+        --truePeakHoldTicks;
+    }
+    else
+    {
+        truePeakDb = std::max (truePeakTarget, truePeakDb - peakReleasePerTick);
+    }
+
+    if (samplePeakTarget >= samplePeakDb)
+    {
+        samplePeakDb = samplePeakTarget;
+        samplePeakHoldTicks = peakHoldTicks;
+    }
+    else if (samplePeakHoldTicks > 0)
+    {
+        --samplePeakHoldTicks;
+    }
+    else
+    {
+        samplePeakDb = std::max (samplePeakTarget, samplePeakDb - peakReleasePerTick);
+    }
 
     if (truePeakDb > truePeakHoldDb)
         truePeakHoldDb = truePeakDb;
@@ -3688,6 +3715,9 @@ void LudensScopeEditor::resetDisplay()
     clearGuideSolo();
 
     truePeakDb = -100.0f;
+    samplePeakDb = -100.0f;
+    truePeakHoldTicks = 0;
+    samplePeakHoldTicks = 0;
     truePeakHoldDb = -100.0f;
     samplePeakDb = -100.0f;
     correlation = 0.0f;
