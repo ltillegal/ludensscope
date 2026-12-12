@@ -160,21 +160,10 @@ public:
         theme::drawPanel (g, bounds, theme::panelRadius, theme::backgroundAt (*this));
 
         const float scale = juce::jlimit (0.72f, 1.25f, (float) getHeight() / 165.0f) * uiScale;
-        // The header used to be the tallest thing in the panel: a 10.5 pt
-        // "VU" over a 7.5 pt caption, inside a 13 pt band above an 8 pt
-        // margin, so the top read much heavier than the bottom. Trim the band
-        // and the type until the header sits level with the border.
-        auto area = bounds.reduced (6.0f * scale);
-
-        // No "VU" title here: each face already carries "VU L" and "VU R", so
-        // the heading was the same word twice at two sizes. The band keeps just
-        // the calibration caption, which is the piece you cannot get elsewhere.
-        auto header = area.removeFromTop (10.0f * scale);
-
-        g.setFont (theme::labelFont (7.6f * scale));
-        g.setColour (theme::textDim.withAlpha (0.9f));
-        g.drawText ("0 VU = " + juce::String ((int) zeroDbfs) + " dBFS",
-                    header, juce::Justification::centredRight);
+        // No header and no calibration caption here: the faces say "VU L" and
+        // "VU R", and the 0 VU reference is a setting the menu already shows.
+        // The inset matches the waterfall panel, so the frame is symmetric.
+        auto area = bounds.reduced (8.0f * uiScale);
 
         const float gap = 7.0f * scale;
         auto leftFace = area.removeFromLeft ((area.getWidth() - gap) * 0.5f);
