@@ -49,10 +49,15 @@ def anchor_indices():
 
 
 def level_track(bands):
-    """Remove the track's own level: the profile describes shape, not loudness."""
-    idx = anchor_indices()
-    mean = sum(bands[i] for i in idx) / len(idx)
-    return [value - mean for value in bands]
+    """Keep the track's own band power.
+
+    The corridor is the spread of real masters, so it has to keep the level
+    differences between them: normalising every track first collapses the p10
+    and p90 onto each other and the sleeve ends up thinner than the eighteen
+    profiles that came before. The zero-mean step below runs on the aggregate
+    instead.
+    """
+    return list(bands)
 
 
 def upsample(bands):
@@ -145,9 +150,15 @@ def build_profile(ident, title, label, tracks):
         medians.append(percentile(values, 0.5))
         lows.append(percentile(values, 0.10))
         highs.append(percentile(values, 0.90))
-    median = zero_mean(upsample(medians))
-    low = zero_mean(upsample(lows))
-    high = zero_mean(upsample(highs))
+    # One offset for all three curves, taken from the median: normalising the
+    # corridor separately would slide p10 up towards the median and shrink the
+    # sleeve by exactly the mean corridor width.
+    median = upsample(medians)
+    offset = zero_mean(median)
+    shift = offset[0] - median[0]
+    median = [value + shift for value in median]
+    low = [value + shift for value in upsample(lows)]
+    high = [value + shift for value in upsample(highs)]
     low = [min(lo, med - 1.5) for lo, med in zip(low, median)]
     high = [max(hi, med + 1.5) for hi, med in zip(high, median)]
     return {"ident": ident, "title": title, "label": label, "count": count,
