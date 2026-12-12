@@ -46,6 +46,10 @@
   than for one instrument - a bass and a kick overlap by nature, so "SNARE
   250-500 Hz" was simply mislabelled - and the help page says where every cut
   point comes from.
+- The waterfall and the oscilloscope swapped places: the scope is now the
+  resizable box under the spectrum (drag its divider), and the waterfall is a
+  fixed strip in the bottom row. That row - VU, stereo image, waterfall - is the
+  height of the reference panel, so the strip and the analysis band line up.
 - Four new genre profiles ship with this build: UK drill, drift phonk,
   hyperpop, slap house and speech, so `GENRES` now cycles 23. They were
   calibrated from 206 lossless files - 32 drill, 35 phonk, 40 hyperpop, 25 slap

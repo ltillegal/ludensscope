@@ -468,7 +468,7 @@ namespace
 
     struct AnalysisLayout
     {
-        juce::Rectangle<int> spectrum, waterfall, loudness, vu, vector, scope;
+        juce::Rectangle<int> spectrum, waterfall, loudness, vu, vector, scope, strip;
         bool stripVisible = false;
         bool origVisible = false;
         bool refVisible = false;
@@ -486,7 +486,11 @@ namespace
             if (auto* v = dynamic_cast<VuMeterView*> (child))       out.vu = child->getBounds();
             if (auto* v = dynamic_cast<VectorScopeView*> (child))   out.vector = child->getBounds();
             if (auto* v = dynamic_cast<OscilloscopeView*> (child))  out.scope = child->getBounds();
-            if (auto* v = dynamic_cast<ReferenceStrip*> (child))    out.stripVisible = child->isVisible();
+            if (auto* v = dynamic_cast<ReferenceStrip*> (child))
+            {
+                out.stripVisible = child->isVisible();
+                out.strip = child->getBounds();
+            }
 
             if (auto* button = dynamic_cast<juce::TextButton*> (child))
             {
@@ -528,17 +532,24 @@ namespace
 
         const bool proIntact = full.stripVisible && full.origVisible && full.refVisible;
         const bool liteHidden = ! small.stripVisible && ! small.origVisible && ! small.refVisible;
+        // The bottom band now carries VU, the stereo image and the waterfall,
+        // and its height is the reference strip's height in both modes.
+        const bool rowMatchesStrip = full.vu.getHeight() == full.strip.getHeight()
+                                  && full.vector.getHeight() == full.vu.getHeight()
+                                  && full.waterfall.getHeight() == full.vu.getHeight()
+                                  && full.vu.getY() == full.waterfall.getY();
         const bool scopesKeptSize = small.vu.getHeight() == full.vu.getHeight()
                                  && small.vector.getHeight() == full.vector.getHeight()
-                                 && small.scope.getHeight() == full.scope.getHeight();
+                                 && small.waterfall.getHeight() == full.waterfall.getHeight();
         const bool scopesDropped = small.vu.getY() - full.vu.getY() == reclaimed
                                  && small.vector.getY() == small.vu.getY()
-                                 && small.scope.getY() == small.vu.getY();
+                                 && small.waterfall.getY() == small.vu.getY();
+        // The oscilloscope is the resizable box under the spectrum now.
         const bool analysisGrew = small.loudness.getHeight() - full.loudness.getHeight() == reclaimed
                                && small.spectrum.getHeight() > full.spectrum.getHeight()
-                               && small.waterfall.getHeight() > full.waterfall.getHeight();
-        const bool splitKept = small.spectrum.getHeight() + small.waterfall.getHeight()
-                             - full.spectrum.getHeight() - full.waterfall.getHeight() == reclaimed;
+                               && small.scope.getHeight() > full.scope.getHeight();
+        const bool splitKept = small.spectrum.getHeight() + small.scope.getHeight()
+                             - full.spectrum.getHeight() - full.scope.getHeight() == reclaimed;
 
         if (writePreview)
         {
@@ -557,13 +568,13 @@ namespace
             }
         }
 
-        const bool ok = proIntact && liteHidden && scopesKeptSize && scopesDropped
-                     && analysisGrew && splitKept;
+        const bool ok = proIntact && liteHidden && rowMatchesStrip && scopesKeptSize
+                     && scopesDropped && analysisGrew && splitKept;
         std::printf ("lite layout: %s (strip %d->%d, fft %d->%d, loudness %d->%d)\n",
                      ok ? "ok" : "FAIL",
                      full.stripVisible, small.stripVisible,
-                     full.spectrum.getHeight() + full.waterfall.getHeight(),
-                     small.spectrum.getHeight() + small.waterfall.getHeight(),
+                     full.spectrum.getHeight() + full.scope.getHeight(),
+                     small.spectrum.getHeight() + small.scope.getHeight(),
                      full.loudness.getHeight(), small.loudness.getHeight());
 
         LudensScopeLicence::setTestingUnlock (true);

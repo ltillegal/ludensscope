@@ -907,10 +907,10 @@ void LudensScopeEditor::resized()
 
     r = layOutRail (r, reclaimedHeight);
 
-    // The scope row is sized from the height the window had with the strip,
-    // so reclaimed space never inflates VU, stereo image or oscilloscope.
-    const int baseHeight = juce::jmax (0, r.getHeight() - reclaimedHeight);
-    const int bottomHeight = juce::jlimit (115, 160, (int) ((float) baseHeight * 0.22f));
+    // The bottom row is the reference panel's height: VU, stereo image and the
+    // waterfall now sit in one band that matches the REF strip. Without a strip
+    // there is nothing to match, so keep the old proportional height.
+    const int bottomHeight = stripHeight;
     auto bottom = r.removeFromBottom (bottomHeight);
     r.removeFromBottom (gap);
 
@@ -920,17 +920,20 @@ void LudensScopeEditor::resized()
 
     leftColumnBounds = r;
 
+    // The resizable box under the spectrum is the oscilloscope now; the
+    // waterfall became a fixed strip in the bottom row, the size the scope used
+    // to have there.
     const int minSpectrumHeight = 140;
-    const int maxWaterfallHeight = juce::jmax (0, r.getHeight() - minSpectrumHeight);
-    const int waterfallHeight = juce::jlimit (
-        0, maxWaterfallHeight,
+    const int maxResizableHeight = juce::jmax (0, r.getHeight() - minSpectrumHeight);
+    const int resizableHeight = juce::jlimit (
+        0, maxResizableHeight,
         (int) std::lround (waterfallRatio * (float) r.getHeight()));
 
-    auto waterfall = r.removeFromBottom (waterfallHeight);
+    auto scopeBand = r.removeFromBottom (resizableHeight);
     waterfallDivider = r.removeFromBottom (gap);
 
     spectrumView.setBounds (r);
-    spectrogramView.setBounds (waterfall);
+    oscilloscopeView.setBounds (scopeBand);
     meterPanel.setBounds (rightColumn);
     // 393 is the height the loudness panel needs at 100%: header, target
     // stepper, hero with the genre line, the compact rows, a 34 px history
@@ -956,7 +959,7 @@ void LudensScopeEditor::resized()
     bottom.removeFromLeft (gap);
 
     vuMeterView.setBounds (vuBounds);
-    oscilloscopeView.setBounds (bottom);
+    spectrogramView.setBounds (bottom);
 
     layoutUpdateBanner();
 }
