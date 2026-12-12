@@ -66,6 +66,12 @@ public:
 
         auto fill = on ? theme::accent : theme::panel;
 
+        // The genre button wears the sleeve, not the accent: the corridor is
+        // accent at a low alpha over the plot, so the solid accent looked like
+        // a different colour next to the band it belongs to.
+        if (button.getComponentID() == "genre")
+            fill = on ? theme::panel.interpolatedWith (theme::accent, 0.38f) : theme::panel;
+
         if (isDown)             fill = fill.brighter (0.08f);
         else if (isHighlighted) fill = fill.brighter (0.04f);
 
@@ -138,8 +144,11 @@ public:
     {
         g.setFont (theme::labelFont (juce::jlimit (9.0f, 14.0f * uiScale, button.getHeight() * 0.40f)));
 
+        const bool sleeveButton = button.getComponentID() == "genre";
+
         g.setColour (! button.isEnabled() ? theme::textDim
-                                          : (button.getToggleState() ? theme::panelTop : theme::text));
+                                          : (button.getToggleState() && ! sleeveButton
+                                                 ? theme::panelTop : theme::text));
         // Two lines keep long labels legible on the narrow rail instead of
         // ellipsising them to a single truncated word.
         g.drawFittedText (button.getButtonText(), button.getLocalBounds(),
@@ -470,6 +479,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     // The genre control sits under FULL: the pill in the spectrum header grew
     // into a control that competed with the title, so it moved to the rail.
+    genreButton.setComponentID ("genre");
     genreButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     genreButton.setColour (juce::TextButton::textColourOffId, theme::text);
     genreButton.setClickingTogglesState (false);
