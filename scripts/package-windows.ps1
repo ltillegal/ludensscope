@@ -17,6 +17,13 @@ try {
         throw "no Release build in .\build - run cmake --build build --config Release first"
     }
 
+    # Same trap as on macOS: the version in the exe comes from the CMake cache,
+    # so a build directory left on an older release would ship the wrong number.
+    $builtVersion = (Get-Item "build\LudensScope_artefacts\Release\Standalone\LudensScope.exe").VersionInfo.FileVersion
+    if ($builtVersion -ne $Version) {
+        throw "artefact says version '$builtVersion' but this package is '$Version' - reconfigure with -DLUDENSCOPE_VERSION=$Version and rebuild"
+    }
+
     $template = Get-Content (Join-Path $PSScriptRoot "package-windows.nsi") -Raw
     $script = $template.Replace("__VERSION__", $Version).Replace("__VERSION4__", "$Version.0")
     Set-Content -Path "LudensScope.nsi" -Value $script -Encoding UTF8

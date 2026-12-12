@@ -41,6 +41,17 @@ if [[ ! -d "$ART" ]]; then
   exit 1
 fi
 
+# The version baked into the bundle comes from the CMake cache, not from this
+# argument, so a build directory configured for an older release will happily
+# ship a 1.5.0 installer around a 1.3.32 app. Check before packing.
+BUNDLE_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
+                     "$ART/Standalone/LudensScope.app/Contents/Info.plist" 2>/dev/null || echo "")
+if [[ "$BUNDLE_VERSION" != "$VERSION" ]]; then
+  echo "error: artefact says version '$BUNDLE_VERSION' but this package is '$VERSION'" >&2
+  echo "       reconfigure: cmake -S . -B build -DLUDENSCOPE_VERSION=$VERSION" >&2
+  exit 1
+fi
+
 # Ad-hoc Apple signature for everything except AAX.
 for bundle in "$ART/VST3/LudensScope.vst3" \
               "$ART/AU/LudensScope.component" \
