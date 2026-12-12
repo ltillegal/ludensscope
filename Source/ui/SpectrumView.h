@@ -1275,7 +1275,9 @@ private:
         genreChipRightArea = genreChipArea.withTrimmedLeft (genreChipArea.getWidth() - arrowWidth);
     }
 
-    static constexpr float headerHeight = 16.0f;
+    // The header is sized by the chip, not the other way round: the pill is
+    // the control, so it gets the height and the title text stays centred.
+    static constexpr float headerHeight = 24.0f;
 
     void drawGenreChip (juce::Graphics& g) const
     {
@@ -1323,7 +1325,7 @@ private:
         const auto text = genreChipArea.withTrimmedLeft (genreChipLeftArea.getWidth())
                                        .withTrimmedRight (genreChipRightArea.getWidth());
 
-        const auto font = theme::labelFont (9.8f * s);
+        const auto font = theme::labelFont (11.5f * s);
         const auto name = gp != nullptr ? juce::String (gp->label).toUpperCase()
                                         : juce::String ("GENRES OFF");
         const float nameWidth = juce::GlyphArrangement::getStringWidth (font, name);
