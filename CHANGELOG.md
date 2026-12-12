@@ -41,7 +41,7 @@
   indicators.
 - Three new genre profiles ship with this build: UK drill, drift phonk and
   hyperpop, so `GENRES` now cycles 21. They were calibrated from 89 lossless
-  tracks - 32 drill, 17 phonk and 40 hyperpop - measured with
+  tracks - 32 drill, 35 phonk and 40 hyperpop - measured with
   `LudensScopeAnalyze --spectrum`. Lossy files were refused on purpose: an
   mp3 320 reads 4-7 dB low in the top octave and would tilt the profile.
   `Tools/make_genre_header.py` now generates `GenreProfiles.h`, so the
