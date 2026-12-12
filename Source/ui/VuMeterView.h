@@ -199,10 +199,15 @@ private:
                         : juce::String ("--"),
                     top, juce::Justification::centredRight);
 
+        // The scale and the needles sit higher and fill more of the face: the
+        // pivot drops towards the caption row and the radius uses the height
+        // that used to be spent on margin under the arc.
+        auto captionRow = inner.removeFromBottom (11.0f * fs);
+
         const float pivotX = inner.getCentreX();
-        const float pivotY = inner.getBottom() - 3.0f * scale;
-        const float radius = juce::jmin (inner.getWidth() * 0.455f,
-                                         inner.getHeight() * 0.90f);
+        const float pivotY = inner.getBottom() - 7.0f * scale;
+        const float radius = juce::jmin (inner.getWidth() * 0.47f,
+                                         inner.getHeight() * 0.98f);
         constexpr float startAngle = 2.7925f; // 160 deg
         constexpr float endAngle = 0.3491f;   // 20 deg
 
@@ -279,10 +284,13 @@ private:
                         juce::Justification::centred);
         }
 
-        g.setFont (theme::labelFont (6.0f * fs));
-        g.setColour (theme::textDim.withAlpha (0.55f));
-        g.drawText ("LUDENS", face.removeFromBottom (9.0f * fs),
-                    juce::Justification::centred);
+        // The calibration line lives under the scale now, where the "LUDENS"
+        // wordmark used to be: it is the one piece of context the face cannot
+        // show by itself.
+        g.setFont (theme::labelFont (6.4f * fs));
+        g.setColour (theme::textDim.withAlpha (0.9f));
+        g.drawText ("0 VU = " + juce::String ((int) zeroDbfs) + " dBFS",
+                    captionRow, juce::Justification::centred);
 
         const auto needlePoint = pointFor (vu);
         g.setColour (needleColour);
