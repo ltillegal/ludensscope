@@ -39,6 +39,13 @@
   separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and reset. `SNAP`
   replaced the rail `GENRES` button and cycles snapshot slots A-D with per-slot
   indicators.
+- The guide sets were rebuilt against published frequency ranges instead of
+  rounding: sub 20-60 Hz, bass 60-200, kick bottom 50-100 with roundness at
+  100-250, snare body 150-250, voice intelligibility 2.5-5 kHz, bass
+  fundamentals 41-294. The zones are now named for the band they are rather
+  than for one instrument - a bass and a kick overlap by nature, so "SNARE
+  250-500 Hz" was simply mislabelled - and the help page says where every cut
+  point comes from.
 - Four new genre profiles ship with this build: UK drill, drift phonk,
   hyperpop and slap house, so `GENRES` now cycles 22. They were calibrated from
   127 lossless tracks - 32 drill, 35 phonk, 40 hyperpop and 20 slap house -
