@@ -53,7 +53,8 @@ order = [("pop", "POP", (255, 214, 102)),
          ("phonk", "PHONK", (255, 120, 190)),
          ("hyperpop", "HYPERPOP", (140, 255, 170)),
          ("slap", "SLAP HOUSE", (255, 170, 90)),
-         ("speech", "SPEECH", (200, 160, 255))]
+         ("speech", "SPEECH", (200, 160, 255)),
+         ("lofi", "LO-FI", (230, 190, 120))]
 
 curves = {key: display(profiles[key]) for key, _, _ in order}
 
