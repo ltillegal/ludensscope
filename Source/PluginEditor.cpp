@@ -2526,6 +2526,7 @@ void LudensScopeEditor::showGuidesMenu()
     {
         { "GENERAL", "General", nullptr },
         { "URBAN",  "Hip-Hop", "Drill", "Phonk", "Hyperpop", "R&B", "Lo-Fi", nullptr },
+        { "BEAT",   "Chillhop", nullptr },
         { "BAND",   "Pop", "Rock", "Metal", "Acoustic", nullptr },
         { "ELECTRONIC", "EDM", "Slap House", nullptr },
         { "OTHER",  "Jazz", "Orchestral", "Speech", nullptr },

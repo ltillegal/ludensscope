@@ -203,6 +203,16 @@ inline const std::vector<GuidePreset>& guidePresets()
             { "AIR",   9000.0f, 14000.0f },
             { "HISS", 14000.0f, 20000.0f },
         } },
+        { "Chillhop", {
+            { "SUB",     20.0f,    60.0f },
+            { "KICK",    60.0f,   120.0f },
+            { "BASS",   120.0f,   250.0f },
+            { "LOWMID", 250.0f,   800.0f },
+            { "KEYS",   800.0f,  2500.0f },
+            { "PRES",  2500.0f,  6000.0f },
+            { "AIR",   6000.0f, 12000.0f },
+            { "TOP",  12000.0f, 20000.0f },
+        } },
         { "R&B", {
             { "SUB",     20.0f,    40.0f },
             { "808",     40.0f,   100.0f },
