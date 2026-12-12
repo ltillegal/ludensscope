@@ -177,6 +177,7 @@ public:
    #endif
 
     // Help page behind OPTIONS -> About.
+    void updateGenreButton();
     void showHelp();
     void closeHelp();
     bool isHelpVisible() const noexcept { return helpOverlay != nullptr; }
@@ -344,6 +345,7 @@ private:
     juce::TextButton guidesButton { "GUIDES" };
     juce::TextButton fftButton { "OPTIONS" };
     juce::TextButton fullButton { "FULL" };
+    juce::TextButton genreButton { "GENRE" };
 
     int timingPreset = 1;
     int guidePreset = 0;

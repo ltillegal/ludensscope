@@ -468,6 +468,15 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     snapButton.onClick = [this] { cycleSnapshotSlot(); };
     addAndMakeVisible (snapButton);
 
+    // The genre control sits under FULL: the pill in the spectrum header grew
+    // into a control that competed with the title, so it moved to the rail.
+    genreButton.setColour (juce::TextButton::buttonColourId, theme::panel);
+    genreButton.setColour (juce::TextButton::textColourOffId, theme::text);
+    genreButton.setTooltip ("Genre sleeve: click to pick a profile, right-click for sleeve settings");
+    genreButton.onClick = [this] { if (genreFeatureEnabled()) spectrumView.openGenreMenu (&genreButton); };
+    addAndMakeVisible (genreButton);
+    spectrumView.setGenreChipVisible (false);
+
     spanButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     spanButton.setColour (juce::TextButton::textColourOffId, theme::text);
     spanButton.onClick = [this] { cycleSpan(); };
@@ -792,7 +801,7 @@ void LudensScopeEditor::resized()
         const int available = juce::jmax (0, rail.getHeight() - reclaimedHeight);
 
         juce::Component* const buttons[] = {
-            &fftButton, &guidesButton, &spanButton, &fullButton, &snapButton,
+            &fftButton, &guidesButton, &spanButton, &fullButton, &genreButton, &snapButton,
             &captureButton, &freezeButton, &undoButton, &resetButton, &donateButton
         };
 
@@ -3040,6 +3049,18 @@ void LudensScopeEditor::applyEdition()
     repaint();
 }
 
+void LudensScopeEditor::updateGenreButton()
+{
+    const bool on = genreFeatureEnabled() && genreProfileIndex >= 0
+                    && genreProfileIndex < genreprofiles::count();
+
+    genreButton.setButtonText (on ? juce::String (genreprofiles::all[genreProfileIndex]->label)
+                                       .toUpperCase()
+                                 : juce::String ("GENRE"));
+    genreButton.setColour (juce::TextButton::buttonColourId,
+                           on ? theme::panel.brighter (0.10f) : theme::panel);
+}
+
 void LudensScopeEditor::applyGenreVisibility()
 {
     const bool on = genreFeatureEnabled();
@@ -3047,6 +3068,9 @@ void LudensScopeEditor::applyGenreVisibility()
     spectrumView.setGenreFeatureEnabled (on);
     spectrumView.setGenreProfile (on ? genreProfileIndex : -1);
     meterPanel.setGenreInfo (on ? genreProfileIndex : -1);
+
+    genreButton.setVisible (on);
+    updateGenreButton();
 
     if (! on)
         closeGenreSleevePanel();

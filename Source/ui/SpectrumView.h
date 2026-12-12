@@ -226,6 +226,18 @@ public:
     // The header chip opens the genre menu in place.
     void openGenreMenu (juce::Component* target = nullptr) { showGenreMenu (target); }
 
+    // The genre control lives on the rail now. The chip code stays for the
+    // header-less layouts that still draw it, but the editor switches it off.
+    void setGenreChipVisible (bool shouldShow)
+    {
+        if (showGenreChip == shouldShow)
+            return;
+
+        showGenreChip = shouldShow;
+        updateSnapshotAreas();
+        repaint();
+    }
+
     void setReferencePlaceholder (const juce::String& text)
     {
         referencePlaceholder = text;
@@ -430,7 +442,7 @@ public:
                         + (showStereoField && hasStereoField ? "   + STEREO" : juce::String()),
                     titleRow, juce::Justification::centredLeft);
 
-        if (genreFeatureEnabled)
+        if (genreFeatureEnabled && showGenreChip)
             drawGenreChip (g);
 
         g.drawText ("dBFS", titleRow, juce::Justification::centredRight);
@@ -1256,7 +1268,7 @@ private:
         genreChipLeftArea = {};
         genreChipRightArea = {};
 
-        if (! genreFeatureEnabled)
+        if (! genreFeatureEnabled || ! showGenreChip)
             return;
 
         // The chip is as wide as the longest genre name needs, so it never
@@ -1912,6 +1924,7 @@ private:
     juce::String targetCurveName;
     bool cursorActive = false;
     bool showGuides = false;
+    bool showGenreChip = true;
     std::vector<GuideZone> guideZones;
     int soloZone = -1;
 
