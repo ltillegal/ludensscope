@@ -1470,6 +1470,12 @@ private:
         if (! metalAdded && metal.getNumItems() > 0)
             menu.addSubMenu ("METAL", metal);
 
+        // The chip that used to open the sleeve panel is off, so the settings
+        // need a home in the menu the button opens.
+        const int sleeveSettingsId = count + 2;
+        menu.addSeparator();
+        menu.addItem (sleeveSettingsId, "Sleeve settings...", true, false);
+
         auto options = juce::PopupMenu::Options();
 
         if (target != nullptr && target != this)
@@ -1481,10 +1487,21 @@ private:
 
         juce::Component::SafePointer<SpectrumView> safe (this);
 
-        menu.showMenuAsync (options, [safe, offId] (int result)
+        menu.showMenuAsync (options, [safe, offId, sleeveSettingsId] (int result)
         {
             if (safe == nullptr || result <= 0)
                 return;
+
+            if (result == sleeveSettingsId)
+            {
+                if (safe->onSleeveSettings)
+                {
+                    const auto centre = safe->getScreenBounds().getCentre();
+                    safe->onSleeveSettings (centre);
+                }
+
+                return;
+            }
 
             if (result == offId)
             {

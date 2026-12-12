@@ -140,10 +140,11 @@ cmake --build --preset dev -j$(nproc)
    and `OPTIONS → Display → Reference in fullscreen` turns that off;
    the setting is saved with the project.
 
-   In the fullscreen FFT, `OPTIONS → Experimental → Genres` adds a centred
-   genre chip: the arrows cycle the profiles, the name opens the list (`Off`
-   plus the profiles; the six metal profiles live under `METAL`). Selecting a
-   profile draws the amber sleeve - the p10-p90 corridor and its median - over
+   In the fullscreen FFT, `OPTIONS → Experimental → Genres` adds a GENRE button
+   in the right rail under FULL: it shows the current profile and opens the
+   list (`Off` plus the profiles; the six metal profiles live under `METAL`).
+   Selecting a profile draws the amber sleeve - the p10-p90 corridor and its
+   median - over
    20 Hz - 20 kHz. Its shape is the calibrated genre profile, smoothed over
    ~1/3 octave and never narrower than 4.5 dB, so it stays a continuous band.
    Its level sits on the loaded REF track (otherwise on a slow average of the
@@ -151,11 +152,11 @@ cmake --build --preset dev -j$(nproc)
    arbitrary level; `OPTIONS → Display → Sleeve on REF` turns that anchoring
    off. The dashed spectrum of the loaded REF file is opt-in as well
    (`OPTIONS → Display → REF curve`, off by default). Right-click in the plot
-   or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
-   separately, `RANGE` shift, `SLOPE` tilt around 1 kHz, and reset. The chip
-   and the sleeve exist only in the fullscreen FFT, and only in PRO; leaving
-   fullscreen keeps the selection. In Lite the chip is hidden - GENRES is a PRO
-   feature. With the REF curve shown, a small legend in the plot's top-right
+   or `Sleeve settings...` in the genre menu opens `GENRE SLEEVE`: sleeve
+   on/off, corridor and median separately, `RANGE` shift, `SLOPE` tilt around
+   1 kHz, and reset. The button and the sleeve exist only in the fullscreen
+   FFT, and only in PRO; leaving fullscreen keeps the selection. In Lite the
+   button is hidden - GENRES is a PRO feature. With the REF curve shown, a small legend in the plot's top-right
    corner names LIVE / GENRE / REF. The `SNAP` button in the right rail cycles
    the snapshot slots A-D.
 

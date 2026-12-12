@@ -35,8 +35,9 @@
   over ~1/3 octave with a 4.5 dB minimum half-width and a brighter median, so
   it reads as one continuous target. The dashed REF spectrum is opt-in
   (`OPTIONS -> Display -> REF curve`, off by default). Right-click in the plot
-  or on the chip opens `GENRE SLEEVE`: sleeve on/off, corridor and median
-  separately, `RANGE` shift, `SLOPE` tilt around 1 kHz and reset. `SNAP`
+  or `Sleeve settings...` in the genre menu opens `GENRE SLEEVE`: sleeve
+  on/off, corridor and median separately, `RANGE` shift, `SLOPE` tilt around
+  1 kHz and reset. `SNAP`
   replaced the rail `GENRES` button and cycles snapshot slots A-D with per-slot
   indicators.
 - The guide sets were rebuilt against published frequency ranges instead of

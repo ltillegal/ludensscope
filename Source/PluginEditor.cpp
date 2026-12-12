@@ -483,7 +483,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
     genreButton.setColour (juce::TextButton::buttonColourId, theme::panel);
     genreButton.setColour (juce::TextButton::textColourOffId, theme::text);
     genreButton.setClickingTogglesState (false);
-    genreButton.setTooltip ("Genre sleeve: click to pick a profile, right-click for sleeve settings");
+    genreButton.setTooltip ("Genre sleeve: click to choose a profile; sleeve settings are in that menu");
     genreButton.onClick = [this] { if (genreFeatureEnabled()) spectrumView.openGenreMenu (&genreButton); };
     addAndMakeVisible (genreButton);
     spectrumView.setGenreChipVisible (false);
