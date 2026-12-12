@@ -190,6 +190,19 @@ inline const std::vector<GuidePreset>& guidePresets()
             { "HIMID", 6000.0f, 12000.0f },
             { "AIR",  12000.0f, 20000.0f },
         } },
+        // Spoken word: the fundamentals sit at 87-392 Hz, intelligibility at
+        // 1-4 kHz, sibilance above 5 kHz, and everything under 80 Hz is rumble
+        // from the desk, the stand or the room rather than voice.
+        { "Speech", {
+            { "RUMBLE",  20.0f,    80.0f },
+            { "VOICE",   80.0f,   300.0f },
+            { "BODY",   300.0f,   800.0f },
+            { "INTEL",  800.0f,  2000.0f },
+            { "PRES",  2000.0f,  5000.0f },
+            { "SIBIL", 5000.0f,  9000.0f },
+            { "AIR",   9000.0f, 14000.0f },
+            { "HISS", 14000.0f, 20000.0f },
+        } },
         { "R&B", {
             { "SUB",     20.0f,    40.0f },
             { "808",     40.0f,   100.0f },
