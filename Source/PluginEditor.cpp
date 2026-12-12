@@ -2448,9 +2448,46 @@ void LudensScopeEditor::showGuidesMenu()
 
     const auto& presets = guidePresets();
 
-    for (int i = 0; i < (int) presets.size(); ++i)
-        menu.addItem (10 + i, presets[(size_t) i].name, true,
-                      guidesEnabled && guidePreset == i);
+    // Fourteen presets in one list is a wall of names, so they are grouped by
+    // the material they describe. The order inside a group is the order the
+    // list used to have.
+    static const char* const groups[][8] =
+    {
+        { "GENERAL", "General", nullptr },
+        { "URBAN",  "Hip-Hop", "Drill", "Phonk", "Hyperpop", "R&B", "Lo-Fi", nullptr },
+        { "BAND",   "Pop", "Rock", "Metal", "Acoustic", nullptr },
+        { "OTHER",  "EDM", "Jazz", "Orchestral", nullptr },
+    };
+
+    const auto indexForName = [&presets] (const char* name) -> int
+    {
+        for (int i = 0; i < (int) presets.size(); ++i)
+        {
+            if (juce::String (presets[(size_t) i].name) == juce::String (name))
+                return i;
+        }
+
+        return -1;
+    };
+
+    for (const auto& group : groups)
+    {
+        juce::PopupMenu sub;
+
+        for (int i = 1; i < 8 && group[i] != nullptr; ++i)
+        {
+            const int index = indexForName (group[i]);
+
+            if (index < 0)
+                continue;
+
+            sub.addItem (10 + index, juce::String (group[i]), true,
+                         guidesEnabled && guidePreset == index);
+        }
+
+        if (sub.getNumItems() > 0)
+            menu.addSubMenu (group[0], sub);
+    }
 
     juce::Component::SafePointer<LudensScopeEditor> safe (this);
 

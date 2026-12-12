@@ -109,6 +109,39 @@ inline const std::vector<GuidePreset>& guidePresets()
             { "DUST",  3000.0f,  8000.0f },
             { "AIR",   8000.0f, 20000.0f },
         } },
+        // The three modern ones follow the calibrated profiles rather than a
+        // mixing chart: the boundaries sit where the measured medians for those
+        // genres have their edges, so the zones line up with what the sleeve
+        // actually shows (drill and phonk put their 808 around 30-90 Hz, and
+        // hyperpop lifts everything above 5 kHz).
+        { "Drill", {
+            { "808",     20.0f,    60.0f },
+            { "KICK",    60.0f,   110.0f },
+            { "BASS",   110.0f,   250.0f },
+            { "SNARE",  250.0f,   600.0f },
+            { "VOX",    600.0f,  2500.0f },
+            { "HATS",  2500.0f,  9000.0f },
+            { "AIR",   9000.0f, 20000.0f },
+        } },
+        { "Phonk", {
+            { "SUB",     20.0f,    45.0f },
+            { "808",     45.0f,    90.0f },
+            { "KICK",    90.0f,   160.0f },
+            { "SNARE",  160.0f,   400.0f },
+            { "VOX",    400.0f,  1800.0f },
+            { "LEAD",  1800.0f,  6000.0f },
+            { "HATS",  6000.0f, 12000.0f },
+            { "AIR",  12000.0f, 20000.0f },
+        } },
+        { "Hyperpop", {
+            { "SUB",     20.0f,    50.0f },
+            { "KICK",    50.0f,   120.0f },
+            { "BASS",   120.0f,   300.0f },
+            { "VOX",    300.0f,  1500.0f },
+            { "PRES",  1500.0f,  5000.0f },
+            { "AIR",   5000.0f, 11000.0f },
+            { "SPARK", 11000.0f, 20000.0f },
+        } },
         { "R&B", {
             { "SUB",     20.0f,    50.0f },
             { "808",     50.0f,   100.0f },

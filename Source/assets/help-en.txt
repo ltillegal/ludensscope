@@ -7,7 +7,7 @@ The big curve is the spectrum: what is happening right now. The dashed REF curve
 These are the main controls. Everything here is also available from OPTIONS, but the rail is faster.
 
 - OPTIONS: the full menu. FFT settings, display, reference, export, updates and this help page live there.
-- GUIDES: shows the placement guides, the faint zones that tell you where the fundamental of a kick, a snare, vocals and hats usually sit. Shift-click or Alt-click a zone to solo that band and hear only what lives there. A second click brings the rest back.
+- GUIDES: shows the placement guides, the faint zones that tell you where the fundamental of a kick, a snare, vocals and hats usually sit. Shift-click or Alt-click a zone to solo that band and hear only what lives there. A second click brings the rest back. The sets are grouped by material: GENERAL, URBAN (hip-hop, drill, phonk, hyperpop, R&B, lo-fi), BAND (pop, rock, metal, acoustic) and OTHER (EDM, jazz, orchestral), so you pick the one that matches the track rather than reading numbers.
 - SPAN: zooms the frequency axis. It steps from the whole 20 Hz to 20 kHz down to a 10, 8, 6, 4, 2 and 1 octave window, so you can look closely at one part of the range.
 - SNAP: switches between the four snapshot slots A, B, C and D. A snapshot is a curve you stored to compare against later. The dots under the button show which slots are filled.
 - CAPTURE: stores the current average curve into the selected snapshot slot, replacing what was there.

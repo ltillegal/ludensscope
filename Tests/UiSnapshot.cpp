@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ui/GuidePresets.h"
 #include "report/ReportPdf.h"
 #include "ui/CurvePresets.h"
 #include "ui/GenreSleeve.h"
@@ -2065,6 +2066,47 @@ int main (int argc, char** argv)
 
 
 
+
+    // Guide presets: every set has to be a contiguous partition of 20 Hz to
+    // 20 kHz, otherwise Shift-click solo would leave a hole or paint a band
+    // twice. The three modern sets are what the style menu promises.
+    {
+        bool presetsOk = true;
+        int presetCount = 0;
+        int zoneCount = 0;
+
+        for (const auto& preset : guidePresets())
+        {
+            ++presetCount;
+            float expectedLow = 20.0f;
+
+            for (const auto& zone : preset.zones)
+            {
+                ++zoneCount;
+                presetsOk = presetsOk
+                            && std::abs (zone.low - expectedLow) < 0.01f
+                            && zone.high > zone.low;
+                expectedLow = zone.high;
+            }
+
+            presetsOk = presetsOk && std::abs (expectedLow - 20000.0f) < 0.01f;
+        }
+
+        const auto hasPreset = [&] (const char* name)
+        {
+            for (const auto& preset : guidePresets())
+                if (juce::String (preset.name) == juce::String (name))
+                    return true;
+
+            return false;
+        };
+
+        presetsOk = presetsOk && presetCount >= 14
+                    && hasPreset ("Drill") && hasPreset ("Phonk") && hasPreset ("Hyperpop");
+
+        std::printf ("guide presets: %d sets, %d zones (%s)\n",
+                     presetCount, zoneCount, presetsOk ? "ok" : "FAIL");
+    }
 
     // Band solo: the 1 kHz tone should pass a 500-2000 Hz solo, 100 Hz cut.
     processor.setReferencePlaying (false);
