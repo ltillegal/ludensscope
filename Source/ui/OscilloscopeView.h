@@ -203,14 +203,22 @@ public:
             }
         }
 
-        // Min/max envelope per pixel column: at long time windows this draws
-        // the waveform shape instead of a sparse, aliased polyline.
-        const auto drawChannel = [&] (const std::vector<float>& data, juce::Colour colour)
+        // One filled envelope from both channels, smoothed across a few
+        // columns: the stereo pair is usually nearly identical, and drawing two
+        // translucent bodies on top of each other read as stripes rather than
+        // as a waveform. The thin per-channel lines keep the stereo difference.
+        const auto xAt = [&] (int c)
         {
-            auto& tops = envelopeTops;
-            auto& bottoms = envelopeBottoms;
-            tops.resize ((size_t) columns);
-            bottoms.resize ((size_t) columns);
+            return plot.getX() + plot.getWidth() * (float) c / (float) (columns - 1);
+        };
+
+        const auto buildEnvelope = [&] (const std::vector<float>& a,
+                                        const std::vector<float>& b,
+                                        std::vector<float>& tops,
+                                        std::vector<float>& bottoms)
+        {
+            tops.assign ((size_t) columns, 0.0f);
+            bottoms.assign ((size_t) columns, 0.0f);
 
             for (int c = 0; c < columns; ++c)
             {
@@ -220,45 +228,67 @@ public:
                 if (to <= from)
                     to = from + 1;
 
-                float lo = data[(size_t) from];
+                float lo = a[(size_t) from];
                 float hi = lo;
 
                 for (int i = from + 1; i < to && i < start + drawCount; ++i)
                 {
-                    lo = juce::jmin (lo, data[(size_t) i]);
-                    hi = juce::jmax (hi, data[(size_t) i]);
+                    lo = juce::jmin (lo, a[(size_t) i], b[(size_t) i]);
+                    hi = juce::jmax (hi, a[(size_t) i], b[(size_t) i]);
                 }
 
                 tops[(size_t) c] = hi;
                 bottoms[(size_t) c] = lo;
             }
 
-            const auto xAt = [&] (int c)
+            // Average across a few columns so the outline reads as a shape
+            // instead of a comb. The radius follows the packing: when a column
+            // holds many samples (zoomed out) a wide window is what smooths the
+            // cycles, when it holds one or two (zoomed in) it would blur the
+            // waveform itself.
+            const int radius = drawCount / juce::jmax (1, columns) >= 2 ? 8 : 2;
+            const auto smoothed = [&] (const std::vector<float>& in)
             {
-                return plot.getX() + plot.getWidth() * (float) c / (float) (columns - 1);
+                std::vector<float> out (in.size(), 0.0f);
+
+                for (size_t c = 0; c < in.size(); ++c)
+                {
+                    const size_t from = c < (size_t) radius ? 0 : c - (size_t) radius;
+                    const size_t to = juce::jmin (in.size() - 1, c + (size_t) radius);
+                    float sum = 0.0f;
+
+                    for (size_t i = from; i <= to; ++i)
+                        sum += in[i];
+
+                    out[c] = sum / (float) (to - from + 1);
+                }
+
+                return out;
             };
 
-            juce::Path envelope;
-            envelope.startNewSubPath (xAt (0), yFor (tops[0]));
-
-            for (int c = 1; c < columns; ++c)
-                envelope.lineTo (xAt (c), yFor (tops[(size_t) c]));
-
-            for (int c = columns - 1; c >= 0; --c)
-                envelope.lineTo (xAt (c), yFor (bottoms[(size_t) c]));
-
-            envelope.closeSubPath();
-
-            g.setGradientFill (juce::ColourGradient::vertical (colour.withAlpha (0.16f), plot.getY(),
-                                                               colour.withAlpha (0.01f), plot.getBottom()));
-            g.fillPath (envelope);
-
-            g.setColour (colour.withAlpha (0.85f));
-            g.strokePath (envelope, juce::PathStrokeType (1.0f));
+            tops = smoothed (tops);
+            bottoms = smoothed (bottoms);
         };
 
-        drawChannel (right, theme::cold);
-        drawChannel (left, theme::accent);
+        std::vector<float> tops, bottoms;
+        buildEnvelope (left, right, tops, bottoms);
+
+        juce::Path envelope;
+        envelope.startNewSubPath (xAt (0), yFor (tops[0]));
+
+        for (int c = 1; c < columns; ++c)
+            envelope.lineTo (xAt (c), yFor (tops[(size_t) c]));
+
+        for (int c = columns - 1; c >= 0; --c)
+            envelope.lineTo (xAt (c), yFor (bottoms[(size_t) c]));
+
+        envelope.closeSubPath();
+
+        g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.55f), plot.getY(),
+                                                           theme::accent.withAlpha (0.12f), plot.getBottom()));
+        g.fillPath (envelope);
+        g.setColour (theme::accent.withAlpha (0.95f));
+        g.strokePath (envelope, juce::PathStrokeType (1.2f));
 
         // Drawn last, on top of the waveform: a bare "3.20 s" in the corner read
         // as an artefact and did not say what it was. The window length only
@@ -289,7 +319,6 @@ private:
     float verticalGain = 2.0f;
     double sampleRate = 48000.0;
 
-    std::vector<float> envelopeTops, envelopeBottoms;
     float uiScale = 1.0f;
     float momentaryLufs = -100.0f;
     bool gainStaging = false;
