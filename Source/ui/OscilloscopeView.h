@@ -212,9 +212,12 @@ public:
             return plot.getX() + plot.getWidth() * (float) c / (float) (columns - 1);
         };
 
-        const auto buildEnvelope = [&] (const std::vector<float>& a,
-                                        const std::vector<float>& b,
-                                        std::vector<float>& tops,
+        // Symmetric peak envelope: one amplitude per column, taken from the
+        // loudest sample of either channel in that column (and its neighbours).
+        // Min/max per column turned a steady tone into a comb, because which
+        // side of a zero crossing lands in a column changes from column to
+        // column; the peak of the column does not care where the crossings are.
+        const auto buildEnvelope = [&] (std::vector<float>& tops,
                                         std::vector<float>& bottoms)
         {
             tops.assign ((size_t) columns, 0.0f);
@@ -228,50 +231,39 @@ public:
                 if (to <= from)
                     to = from + 1;
 
-                float lo = a[(size_t) from];
-                float hi = lo;
+                float peak = 0.0f;
 
-                for (int i = from + 1; i < to && i < start + drawCount; ++i)
+                for (int i = from; i < to && i < start + drawCount; ++i)
                 {
-                    lo = juce::jmin (lo, a[(size_t) i], b[(size_t) i]);
-                    hi = juce::jmax (hi, a[(size_t) i], b[(size_t) i]);
+                    peak = juce::jmax (peak, std::abs (left[(size_t) i]),
+                                              std::abs (right[(size_t) i]));
                 }
 
-                tops[(size_t) c] = hi;
-                bottoms[(size_t) c] = lo;
+                tops[(size_t) c] = peak;
+                bottoms[(size_t) c] = -peak;
             }
 
-            // Average across a few columns so the outline reads as a shape
-            // instead of a comb. The radius follows the packing: when a column
-            // holds many samples (zoomed out) a wide window is what smooths the
-            // cycles, when it holds one or two (zoomed in) it would blur the
-            // waveform itself.
-            const int radius = drawCount / juce::jmax (1, columns) >= 2 ? 8 : 2;
-            const auto smoothed = [&] (const std::vector<float>& in)
+            // ±1 column keeps the edge from stepping on a single stray peak.
+            const auto softened = [&] (const std::vector<float>& in)
             {
                 std::vector<float> out (in.size(), 0.0f);
 
                 for (size_t c = 0; c < in.size(); ++c)
                 {
-                    const size_t from = c < (size_t) radius ? 0 : c - (size_t) radius;
-                    const size_t to = juce::jmin (in.size() - 1, c + (size_t) radius);
-                    float sum = 0.0f;
-
-                    for (size_t i = from; i <= to; ++i)
-                        sum += in[i];
-
-                    out[c] = sum / (float) (to - from + 1);
+                    const size_t from2 = c == 0 ? 0 : c - 1;
+                    const size_t to2 = juce::jmin (in.size() - 1, c + 1);
+                    out[c] = (in[from2] + in[c] + in[to2]) / 3.0f;
                 }
 
                 return out;
             };
 
-            tops = smoothed (tops);
-            bottoms = smoothed (bottoms);
+            tops = softened (tops);
+            bottoms = softened (bottoms);
         };
 
         std::vector<float> tops, bottoms;
-        buildEnvelope (left, right, tops, bottoms);
+        buildEnvelope (tops, bottoms);
 
         juce::Path envelope;
         envelope.startNewSubPath (xAt (0), yFor (tops[0]));
@@ -284,8 +276,8 @@ public:
 
         envelope.closeSubPath();
 
-        g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.55f), plot.getY(),
-                                                           theme::accent.withAlpha (0.12f), plot.getBottom()));
+        g.setGradientFill (juce::ColourGradient::vertical (theme::accent.withAlpha (0.62f), plot.getY(),
+                                                           theme::accent.withAlpha (0.30f), plot.getBottom()));
         g.fillPath (envelope);
         g.setColour (theme::accent.withAlpha (0.95f));
         g.strokePath (envelope, juce::PathStrokeType (1.2f));
