@@ -198,7 +198,7 @@ inline const std::vector<GuidePreset>& guidePresets()
             { "RUMBLE",  20.0f,    80.0f },
             { "VOICE",   80.0f,   300.0f },
             { "BODY",   300.0f,   800.0f },
-            { "INTEL",  800.0f,  2000.0f },
+            { "CLARITY", 800.0f,  2000.0f },
             { "PRES",  2000.0f,  5000.0f },
             { "SIBIL", 5000.0f,  9000.0f },
             { "AIR",   9000.0f, 14000.0f },
