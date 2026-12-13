@@ -26,7 +26,6 @@ The FFT settings decide how the spectrum is measured. The defaults are chosen fo
 - Tilt: tilts the whole curve so that music reads flatter than it actually measures. If you are used to analysers that look "straight" on music, this is why. +3 dB/oct is the usual setting for mixing, +4.5 is stronger, Off shows the measurement as it is.
 - Smoothing: softens the curve between neighbouring points. Light keeps detail, strong makes the overall shape obvious and hides narrow resonances. Use it to judge balance, turn it off to hunt for a problem frequency.
 - FFT overlap: how many measurements are averaged into one frame. Off is one measurement: the most responsive and the noisiest, best for spotting a click. 2x averages two, 4x averages four: the picture stops twitching and steady material reads as a stable shelf, but quick hits get softened.
-- Note grid: draws a line at every C note, so you can see whether a bass note sits where the musical note is. See the note on it below.
 
 ## DISPLAY
 These settings change how the picture is drawn, not how it is measured.
@@ -38,7 +37,6 @@ These settings change how the picture is drawn, not how it is measured.
 - Peak markers: marks the highest point each band has reached, so a short peak does not disappear between frames.
 - Side (M/S) curve: shows the side signal on its own, which is where the width and the stereo effects live.
 - Stereo field by band: a strip along the bottom that shows, band by band, how wide the material is. Something narrow in one band is often what makes a mix feel crowded.
-- Note grid: lines at C1 to C8. It is a ruler for tonal material, not a full piano grid: if a bass note lands on a line it is a C, and if it sits between two lines you can see how far off it is. Only the C notes are drawn, so use it for orientation rather than for reading chords.
 - REF curve: draws the reference as a dashed curve. Off by default, because some people prefer only the filled comparison.
 - Sleeve on REF: puts the GENRES sleeve on the reference file instead of on your own material.
 - Gain staging reference lines: marks the 0 VU line, with -18 dBFS (EBU) or -20 dBFS (SMPTE) as the reference.
@@ -73,6 +71,3 @@ On Windows it captures the selected output device through WASAPI loopback. On Li
 ## UPDATES AND PRO
 - The update check runs at start-up. When there is a new version, a banner shows what changed and offers the installer for your system. Later dismisses it for that version.
 - This is a free build with a PRO tier. The items marked [PRO] are the ones the full build unlocks, and the menu shows what is available.
-
-## ABOUT THE NOTE GRID
-The note grid is the feature people ask about most, so a word on why it looks the way it does. It draws only octave C lines, not all twelve notes. That makes it a quick ruler for tonal material and for checking whether a sub or a bass note is centred on a note at all, and it stays readable on a busy spectrum where twelve lines would turn into a wall. If you want a full note grid, say so; it is a known candidate for a future version.

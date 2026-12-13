@@ -1594,7 +1594,6 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addItem (612, "  vs live", full, differenceSource == 2);
     displayMenu.addItem (600, full ? "Peak markers" : "Peak markers [PRO]", full, showPeakMarkers);
     displayMenu.addItem (602, full ? "Side (M/S) curve" : "Side (M/S) curve [PRO]", full, showSide);
-    displayMenu.addItem (603, full ? "Note grid" : "Note grid [PRO]", full, showNoteGrid);
     displayMenu.addItem (604, full ? "Stereo field by band" : "Stereo field by band [PRO]", full, showStereoField);
 
     displayMenu.addSeparator();
@@ -1915,12 +1914,6 @@ void LudensScopeEditor::applyFftMenu (int result)
         spectrumView.setShowSide (showSide);
         saveViewSettings();
     }
-    else if (result == 603)
-    {
-        showNoteGrid = ! showNoteGrid;
-        spectrumView.setNoteGrid (showNoteGrid);
-        saveFftSettings();
-    }
     else if (result == 604)
     {
         showStereoField = ! showStereoField;
@@ -2060,7 +2053,10 @@ void LudensScopeEditor::applyFftSettings (const LudensScopeProcessor::FftSetting
     overlapPreset = isFull() ? juce::jlimit (0, 2, settings.overlapPreset) : 0;
     analyzer.setOverlap (overlapPreset == 0 ? 1 : (overlapPreset == 1 ? 2 : 4));
 
-    showNoteGrid = isFull() && settings.noteGrid != 0;
+    // Note grid is parked: the octave-only version answered a question nobody
+    // asked, so it no longer has a switch. The saved value is ignored instead
+    // of silently drawing lines with no way to turn them off.
+    showNoteGrid = false;
     spectrumView.setNoteGrid (showNoteGrid);
 }
 
@@ -2076,7 +2072,7 @@ void LudensScopeEditor::saveFftSettings()
     settings.windowType = (int) analyzer.getWindow();
     settings.smoothingPreset = full ? smoothingPreset : preserved.smoothingPreset;
     settings.overlapPreset = full ? overlapPreset : preserved.overlapPreset;
-    settings.noteGrid = full ? (showNoteGrid ? 1 : 0) : preserved.noteGrid;
+    settings.noteGrid = 0;
 
     processor.setFftSettings (settings);
     persistUiState (processor);
