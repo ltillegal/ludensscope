@@ -42,7 +42,7 @@ One installer, two editions.
 | Gain staging lines (FFT + oscilloscope) | - | yes |
 | Colour themes | Blue | all 7 |
 | Tilt, smoothing, FFT overlap | - | yes |
-| Peak markers, side/difference/note grid | - | yes |
+| Peak markers, side/difference curves | - | yes |
 | Per-band stereo field (width + correlation) | - | yes |
 | Track report to PDF | - | yes |
 | System audio capture (standalone, macOS 13+) | yes | yes |
@@ -164,7 +164,7 @@ cmake --build --preset dev -j$(nproc)
    `Export` submenus: window size 2048–16384, window function
    (Hann / Blackman-Harris / Flat-top), smoothing speed (Fast / Medium /
    Slow), tilt +3 or +4.5 dB/oct, 1/1, 1/3 or 1/6 octave smoothing, FFT overlap
-   2x/4x and the C1–C8 note grid. The three strongest peaks are labelled
+   2x/4x. The three strongest peaks are labelled
    automatically; turn them off with Peak markers. The same menu has the
    difference shading with a selectable second curve (next snapshot, REF FILE or
    live), the M/S side curve and PNG export of the whole view. `Export -> Track

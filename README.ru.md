@@ -37,7 +37,7 @@ standalone: спектр и waterfall, громкость по ITU-R BS.1770-4, 
 | Gain staging (FFT + осциллограф) | — | да |
 | Цветовые темы | Blue | все 7 |
 | Tilt, smoothing, FFT overlap | — | да |
-| Peak markers, side/difference/note grid | — | да |
+| Peak markers, side/difference | — | да |
 | Target-кривые и пресеты | — | да |
 | CSV export | — | да |
 
@@ -146,7 +146,7 @@ cmake --build --preset dev -j$(nproc)
    `Export`: размер окна 2048–16384,
    оконная функция (Hann / Blackman-Harris / Flat-top), скорость сглаживания
    (Fast / Medium / Slow), наклон +3 или +4.5 дБ/окт, сглаживание 1/1, 1/3 или
-   1/6 октавы, FFT-перекрытие 2x/4x, нотная сетка C1–C8. На спектре
+   1/6 октавы, FFT-перекрытие 2x/4x. На спектре
    автоматически подписываются три самых сильных пика; маркеры отключаются
    пунктом Peak markers. Там же — разностная заливка с выбором второй кривой
    (следующий снапшот, REF FILE или живая), кривая сайд-канала M/S и экспорт
