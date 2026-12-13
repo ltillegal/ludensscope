@@ -17,6 +17,24 @@ namespace
 {
     constexpr double pi = 3.14159265358979323846;
 
+    // Preview PNGs are development artefacts, not test output, so a plain run
+    // must not write into the tracked docs/ tree. Set LUDENSCOPE_SNAPSHOT_DIR
+    // (relative to the working directory) when regenerating the documentation
+    // images; otherwise they land in the system temp directory.
+    juce::File snapshotFile (const juce::String& name)
+    {
+        const char* dir = std::getenv ("LUDENSCOPE_SNAPSHOT_DIR");
+        const auto base = (dir != nullptr && *dir != 0)
+                              ? juce::File::getCurrentWorkingDirectory()
+                                    .getChildFile (juce::String::fromUTF8 (dir))
+                              : juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                    .getChildFile ("LudensScope-snapshots");
+
+        auto file = base.getChildFile (name);
+        file.getParentDirectory().createDirectory();
+        return file;
+    }
+
     bool testLicence()
     {
         juce::RSAKey pub, priv;
@@ -554,9 +572,7 @@ namespace
         if (writePreview)
         {
             const auto image = lite->createComponentSnapshot (lite->getLocalBounds(), true, 1.0f);
-            juce::File out = juce::File::getCurrentWorkingDirectory()
-                                 .getChildFile ("docs/qa-lite-layout.png");
-            out.getParentDirectory().createDirectory();
+            juce::File out = snapshotFile ("qa-lite-layout.png");
             out.deleteFile();
 
             if (auto stream = std::unique_ptr<juce::FileOutputStream> (out.createOutputStream()))
@@ -665,6 +681,48 @@ namespace
                 && genresleeve::clampSlope (99) == 4;
 
         std::printf ("genre sleeve: %s\n", ok ? "ok" : "FAIL");
+        return ok;
+    }
+
+    bool testReferenceRateParity()
+    {
+        // A 44.1 kHz reference loaded into a 48 kHz session used to report its
+        // loop markers and saved position at the device rate, so changing the
+        // device sample rate moved them. Seconds must follow the file's rate.
+        LudensScopeProcessor processor;
+        processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+        processor.prepareToPlay (48000.0, 512);
+
+        auto audio = std::make_unique<juce::AudioBuffer<float>> (2, 44100);
+        audio->clear();
+        audio->setSample (0, 22050, 0.5f);
+        audio->setSample (1, 22050, 0.5f);
+        processor.setReferenceAudio (std::move (audio), -16.0f, 44100.0);
+
+        processor.setReferenceLoopRange (0.25, 0.5);
+        processor.setReferencePositionSeconds (0.3);
+
+        const auto check = [&processor]()
+        {
+            const auto settings = processor.getReferenceSettings();
+
+            return std::abs (processor.referenceLoopStartSeconds() - 0.25) < 1.0e-4
+                && std::abs (processor.referenceLoopEndSeconds() - 0.5) < 1.0e-4
+                && std::abs (settings.loopStart - 0.25) < 1.0e-4
+                && std::abs (settings.loopEnd - 0.5) < 1.0e-4
+                && std::abs (settings.position - 0.3) < 1.0e-4;
+        };
+
+        bool ok = check();
+
+        for (const double deviceRate : { 44100.0, 96000.0 })
+        {
+            processor.setPlayConfigDetails (2, 2, deviceRate, 512);
+            processor.prepareToPlay (deviceRate, 512);
+            ok = ok && check();
+        }
+
+        std::printf ("reference rate parity: %s\n", ok ? "ok" : "FAIL");
         return ok;
     }
 
@@ -1309,8 +1367,7 @@ int main (int argc, char** argv)
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
 
-    juce::File output = juce::File::getCurrentWorkingDirectory()
-                            .getChildFile ("docs/ui-preview.png");
+    juce::File output = snapshotFile ("ui-preview.png");
 
     if (argc > 1 && argv[1] != nullptr && *argv[1] != 0)
         output = juce::File::getCurrentWorkingDirectory()
@@ -1354,9 +1411,7 @@ int main (int argc, char** argv)
                      genresleeve::profileMeanDb (*genreprofiles::all[6]));
 
         const auto genreImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        const auto genreFile = juce::File::getCurrentWorkingDirectory()
-                                   .getChildFile ("docs/ui-preview-1.5-genres.png");
-        genreFile.getParentDirectory().createDirectory();
+        const auto genreFile = snapshotFile ("ui-preview-1.5-genres.png");
         genreFile.deleteFile();
 
         if (auto genreStream = std::unique_ptr<juce::FileOutputStream> (genreFile.createOutputStream()))
@@ -1371,8 +1426,7 @@ int main (int argc, char** argv)
         panelOpens = scopeEditor->isGenreSleevePanelOpen();
 
         const auto panelImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        const auto panelFile = juce::File::getCurrentWorkingDirectory()
-                                   .getChildFile ("docs/ui-preview-1.5-genres-panel.png");
+        const auto panelFile = snapshotFile ("ui-preview-1.5-genres-panel.png");
         panelFile.deleteFile();
 
         if (auto panelStream = std::unique_ptr<juce::FileOutputStream> (panelFile.createOutputStream()))
@@ -1388,7 +1442,7 @@ int main (int argc, char** argv)
             auto writeHelpShot = [&] (const char* name)
             {
                 const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-                const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (name);
+                const auto file = snapshotFile (name);
                 file.deleteFile();
 
                 if (auto stream = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream()))
@@ -1401,9 +1455,9 @@ int main (int argc, char** argv)
 
             scopeEditor->showHelp();
             scopeEditor->setHelpLanguageForTesting (0);
-            writeHelpShot ("docs/help-preview-en.png");
+            writeHelpShot ("help-preview-en.png");
             scopeEditor->setHelpLanguageForTesting (1);
-            writeHelpShot ("docs/help-preview-ru.png");
+            writeHelpShot ("help-preview-ru.png");
             scopeEditor->closeHelp();
         }
 
@@ -1433,8 +1487,7 @@ int main (int argc, char** argv)
         scopeEditor->timerCallback();
 
         const auto refReadyImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        const auto refReadyFile = juce::File::getCurrentWorkingDirectory()
-                                      .getChildFile ("docs/ui-preview-ref-ready.png");
+        const auto refReadyFile = snapshotFile ("ui-preview-ref-ready.png");
         refReadyFile.deleteFile();
 
         if (auto refReadyStream = std::unique_ptr<juce::FileOutputStream> (refReadyFile.createOutputStream()))
@@ -1473,8 +1526,7 @@ int main (int argc, char** argv)
         editor->resized();
 
         const auto updateImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        auto updateFile = juce::File::getCurrentWorkingDirectory()
-                              .getChildFile ("docs/ui-preview-update.png");
+        auto updateFile = snapshotFile ("ui-preview-update.png");
         updateFile.deleteFile();
 
         if (auto stream = std::unique_ptr<juce::FileOutputStream> (updateFile.createOutputStream()))
@@ -1501,8 +1553,7 @@ int main (int argc, char** argv)
                     vu->setRest();
 
             const auto qaImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-            const auto qaFile = juce::File::getCurrentWorkingDirectory().getChildFile (name);
-            qaFile.getParentDirectory().createDirectory();
+            const auto qaFile = snapshotFile (name);
             qaFile.deleteFile();
 
             if (auto qaStream = std::unique_ptr<juce::FileOutputStream> (qaFile.createOutputStream()))
@@ -1514,10 +1565,10 @@ int main (int argc, char** argv)
             }
         };
 
-        writeScale (125, 1325, 875, "docs/qa-125.png");
-        writeScale (150, 1590, 1050, "docs/qa-150.png");
-        writeScale (125, 1060, 700, "docs/qa-125-small.png");
-        writeScale (150, 1060, 700, "docs/qa-150-small.png");
+        writeScale (125, 1325, 875, "qa-125.png");
+        writeScale (150, 1590, 1050, "qa-150.png");
+        writeScale (125, 1060, 700, "qa-125-small.png");
+        writeScale (150, 1060, 700, "qa-150-small.png");
         scopeEditor->setUiScalePercent (0); // Auto
         editor->setSize (1060, 700);
 
@@ -2261,9 +2312,7 @@ int main (int argc, char** argv)
         }
 
         const auto liteImage = liteEditor->createComponentSnapshot (liteEditor->getLocalBounds(), true, 1.0f);
-        const auto liteFile = juce::File::getCurrentWorkingDirectory()
-                                  .getChildFile ("docs/ui-preview-lite.png");
-        liteFile.getParentDirectory().createDirectory();
+        const auto liteFile = snapshotFile ("ui-preview-lite.png");
         liteFile.deleteFile();
 
         if (auto liteStream = std::unique_ptr<juce::FileOutputStream> (liteFile.createOutputStream()))
@@ -2279,9 +2328,11 @@ int main (int argc, char** argv)
     const bool genreSleeveOk = testGenreSleeve();
     const bool licenceOk = testLicence();
     const bool activationOk = testMachineActivation();
+    const bool referenceRateParityOk = testReferenceRateParity();
     const bool liteLayoutOk = testLiteLayout (argc > 1);
 
     return clipped == 2 && undoOk && referenceOk && gainOk && seekOk
+           && referenceRateParityOk
            && snapshotPersisted && settingsPersisted && truncatedStateRejected
            && sourceOk
            && referencePersisted

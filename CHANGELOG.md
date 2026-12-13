@@ -2,6 +2,12 @@
 
 ## 1.5.0
 
+- Reference loop markers and saved positions now convert with the reference
+  file's own sample rate, so changing the device rate mid-session (or reloading
+  the project on another device) keeps the loop where it was set.
+- UI snapshot previews are written to the system temp directory instead of the
+  tracked `docs/` tree; set `LUDENSCOPE_SNAPSHOT_DIR=docs` to regenerate the
+  documentation images.
 - Track report: a second click while a report was still being analysed no
   longer starts a second export, and a decoding failure is reported instead of
   killing the app. Releases now also refuse to publish unless the test suite

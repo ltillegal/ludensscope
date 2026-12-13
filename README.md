@@ -115,8 +115,12 @@ cmake --build --preset dev -j$(nproc)
 ./build/LudensScopeCalibration_artefacts/Release/LudensScopeCalibration
 
 # render the UI to PNG without a DAW (editor smoke test)
+# Previews are written to the system temp directory by default, so a test run
+# does not dirty the tracked docs/ tree. Set LUDENSCOPE_SNAPSHOT_DIR=docs to
+# regenerate the documentation images; the first argument still overrides the
+# main ui-preview path.
 ./build/LudensScopeUiSnapshot_artefacts/Release/LudensScopeUiSnapshot
-# -> docs/ui-preview.png (or the path passed as the first argument)
+# -> $TMPDIR/LudensScope-snapshots/ui-preview.png
 ```
 
 ## Usage

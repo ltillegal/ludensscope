@@ -106,8 +106,12 @@ cmake --build --preset dev -j$(nproc)
 ./build/LudensScopeCalibration_artefacts/Release/LudensScopeCalibration
 
 # рендер UI в PNG без DAW (проверка, что редактор не падает)
+# По умолчанию превью пишутся во временный каталог, чтобы прогон теста не
+# трогал отслеживаемое дерево docs/. Для перегенерации картинок документации
+# задайте LUDENSCOPE_SNAPSHOT_DIR=docs; первый аргумент по-прежнему перекрывает
+# путь основного ui-preview.
 ./build/LudensScopeUiSnapshot_artefacts/Release/LudensScopeUiSnapshot
-# -> docs/ui-preview.png (или путь из первого аргумента)
+# -> $TMPDIR/LudensScope-snapshots/ui-preview.png
 ```
 
 ## Использование

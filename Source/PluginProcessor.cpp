@@ -420,7 +420,10 @@ void LudensScopeProcessor::syncActiveReferenceSlot()
 
     if (referenceLength.load() > 0)
     {
-        const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+        // Positions/lengths are stored in the reference buffer's own samples,
+        // so seconds must use the reference rate, not the (possibly changed)
+        // device rate. Same rate the setters and playback use.
+        const double rate = referenceRateHz();
         slot.lufs = referenceLufsValue.load (std::memory_order_relaxed);
         slot.loopStart = (double) referenceLoopStart.load (std::memory_order_relaxed) / rate;
         slot.loopEnd = (double) referenceLoopEnd.load (std::memory_order_relaxed) / rate;
@@ -484,7 +487,7 @@ LudensScopeProcessor::ReferenceSettings LudensScopeProcessor::getReferenceSettin
     settings.loopEnd = slot.loopEnd;
     settings.position = slot.position;
 
-    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const double rate = referenceRateHz();
 
     if (referenceLength.load (std::memory_order_relaxed) > 0)
     {
@@ -582,13 +585,14 @@ void LudensScopeProcessor::setReferenceLoopRange (double startSeconds, double en
 
 double LudensScopeProcessor::referenceLoopStartSeconds() const noexcept
 {
-    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    // Matches setReferenceLoopRange(), which converts with the reference rate.
+    const double rate = referenceRateHz();
     return (double) referenceLoopStart.load() / rate;
 }
 
 double LudensScopeProcessor::referenceLoopEndSeconds() const noexcept
 {
-    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const double rate = referenceRateHz();
     return (double) referenceLoopEnd.load() / rate;
 }
 
