@@ -994,16 +994,30 @@ public:
         // and on top.
         if (showSide && hasSide)
         {
+            // A mono band has no side signal, and the analyser then sits on its
+            // floor. Drawing that floor is a flat line along the bottom of the
+            // plot that reads as a broken curve; leaving a gap says "nothing
+            // wide here" instead.
+            constexpr float silentSideDb = -92.0f;
+
             juce::Path sidePath;
+            bool drawing = false;
 
             for (int s = 0; s < steps; ++s)
             {
                 const float fraction = (float) s / (float) (steps - 1);
-                const float x = xFor (fraction);
-                const float y = yFor (levelAt (sideLevels, fraction));
+                const float level = levelAt (sideLevels, fraction);
 
-                if (s == 0) sidePath.startNewSubPath (x, y);
-                else        sidePath.lineTo (x, y);
+                if (level <= silentSideDb)
+                {
+                    drawing = false;
+                    continue;
+                }
+
+                const juce::Point<float> point (xFor (fraction), yFor (level));
+
+                if (! drawing) { sidePath.startNewSubPath (point); drawing = true; }
+                else           sidePath.lineTo (point);
             }
 
             g.setColour (juce::Colour (0xffc39bff));
