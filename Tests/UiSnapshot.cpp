@@ -843,7 +843,7 @@ int main (int argc, char** argv)
     juce::Timer::callAfterDelay (7000, [&processor, &referenceAnalysis, &referenceFile]
     {
         const float lufs = referenceAnalysis.lufs;
-        processor.setReferenceAudio (std::move (referenceAnalysis.audio), lufs);
+        processor.setReferenceAudio (std::move (referenceAnalysis.audio), lufs, 48000.0);
         processor.setReferenceCurveInfo (referenceFile.getFullPathName(),
                                          referenceAnalysis.levels.data(), true);
         processor.setReferenceGainDb (0.0f);
@@ -1982,7 +1982,7 @@ int main (int argc, char** argv)
 
     // Put the reference back for the loop/continuous tests below.
     processor.restoreReferenceAudio (savedReferenceAudio,
-                                     savedReference.lufs,
+                                     savedReference.lufs, 48000.0,
                                      savedReference.loopStart,
                                      savedReference.loopEnd,
                                      savedReference.position);
@@ -2057,10 +2057,10 @@ int main (int argc, char** argv)
             return audio;
         };
 
-        cacheProbe.setReferenceAudio (makeAudio(), -20.0f);
+        cacheProbe.setReferenceAudio (makeAudio(), -20.0f, 48000.0);
         cacheProbe.setReferenceCurveInfo ("A.wav", curve.data(), true);
         cacheProbe.switchReferenceSlot (1);
-        cacheProbe.setReferenceAudio (makeAudio(), -20.0f);
+        cacheProbe.setReferenceAudio (makeAudio(), -20.0f, 48000.0);
         cacheProbe.setReferenceCurveInfo ("B.wav", curve.data(), true);
         cacheProbe.switchReferenceSlot (0);
 

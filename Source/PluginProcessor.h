@@ -63,7 +63,8 @@ public:
 
     // Reference player. The editor decodes/resamples on a background thread
     // and hands the finished buffer over here; the audio thread only reads it.
-    void setReferenceAudio (std::unique_ptr<juce::AudioBuffer<float>> audio, float lufs);
+    void setReferenceAudio (std::unique_ptr<juce::AudioBuffer<float>> audio, float lufs,
+                            double sampleRate);
     void clearReferenceAudio();
     bool hasReferenceAudio() const noexcept
     {
@@ -99,6 +100,16 @@ public:
     bool isReferenceLooping() const noexcept { return referenceLoop.load(); }
     std::int64_t referencePositionSamples() const noexcept { return referencePosition.load(); }
     std::int64_t referenceLengthSamples() const noexcept { return referenceLength.load(); }
+
+    // Rate of the loaded reference file, falling back to the device rate when
+    // it was restored from a session that predates the field.
+    double referenceRateHz() const noexcept
+    {
+        const double rate = referenceSampleRate.load (std::memory_order_relaxed);
+        const double device = getSampleRate();
+
+        return rate > 0.0 ? rate : (device > 0.0 ? device : 48000.0);
+    }
     float referenceLufs() const noexcept { return referenceLufsValue.load(); }
 
     // min/max envelope for the reference transport, referenceWaveformColumns.
@@ -109,8 +120,8 @@ public:
     // Message-thread reference copy for the reset undo (no audio duplication).
     std::shared_ptr<juce::AudioBuffer<float>> copyReferenceAudio() const;
     void restoreReferenceAudio (std::shared_ptr<juce::AudioBuffer<float>> audio, float lufs,
-                                double loopStartSeconds, double loopEndSeconds,
-                                double positionSeconds);
+                                double sampleRate, double loopStartSeconds,
+                                double loopEndSeconds, double positionSeconds);
 
     // Reference metadata that survives in the project even when the audio
     // file cannot be reloaded.
@@ -312,6 +323,12 @@ private:
     std::atomic<bool> referenceAudible { false };
     std::atomic<bool> referenceLoop { true };
     std::atomic<std::int64_t> referencePosition { 0 };
+
+    // Reference playback runs at the file's own rate: a 44.1 kHz reference on a
+    // 48 kHz device used to play one sample per output sample, which is the
+    // chipmunk pitch and the "degraded" sound people reported.
+    std::atomic<double> referenceSampleRate { 0.0 };
+    std::atomic<double> referenceFraction { 0.0 };
     std::atomic<std::int64_t> referenceLength { 0 };
     std::atomic<std::int64_t> referenceLoopStart { 0 };
     std::atomic<std::int64_t> referenceLoopEnd { 0 };
@@ -329,6 +346,7 @@ private:
         std::array<float, 512> curve {};
         bool valid = false;
         float lufs = -100.0f;
+        double sampleRate = 0.0;
         double loopStart = 0.0;
         double loopEnd = 0.0;
         double position = 0.0;

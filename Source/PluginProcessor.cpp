@@ -273,7 +273,8 @@ std::shared_ptr<juce::AudioBuffer<float>> LudensScopeProcessor::copyReferenceAud
 }
 
 void LudensScopeProcessor::restoreReferenceAudio (std::shared_ptr<juce::AudioBuffer<float>> audio,
-                                                  float lufs, double loopStartSeconds,
+                                                  float lufs, double sampleRate,
+                                                  double loopStartSeconds,
                                                   double loopEndSeconds, double positionSeconds)
 {
     const auto length = audio != nullptr ? (std::int64_t) audio->getNumSamples() : 0;
@@ -287,6 +288,8 @@ void LudensScopeProcessor::restoreReferenceAudio (std::shared_ptr<juce::AudioBuf
     referenceSlots[(size_t) activeReferenceSlot.load()].audio = keep;
     referenceLength.store (length);
     referenceLufsValue.store (lufs);
+    referenceSampleRate.store (sampleRate);
+    referenceFraction.store (0.0);
     referencePlaying.store (false);
     referenceAudible.store (false);
     referenceLoopStart.store (0);
@@ -299,7 +302,7 @@ void LudensScopeProcessor::restoreReferenceAudio (std::shared_ptr<juce::AudioBuf
 }
 
 void LudensScopeProcessor::setReferenceAudio (std::unique_ptr<juce::AudioBuffer<float>> audio,
-                                              float lufs)
+                                              float lufs, double sampleRate)
 {
     std::shared_ptr<juce::AudioBuffer<float>> newAudio = std::move (audio);
     const auto length = newAudio != nullptr ? (std::int64_t) newAudio->getNumSamples() : 0;
@@ -311,6 +314,8 @@ void LudensScopeProcessor::setReferenceAudio (std::unique_ptr<juce::AudioBuffer<
 
     referenceLength.store (length);
     referencePosition.store (0);
+    referenceSampleRate.store (sampleRate);
+    referenceFraction.store (0.0);
     referenceLoopStart.store (0);
     referenceLoopEnd.store (length);
     referenceLufsValue.store (lufs);
@@ -320,6 +325,7 @@ void LudensScopeProcessor::setReferenceAudio (std::unique_ptr<juce::AudioBuffer<
     auto& slot = referenceSlots[(size_t) activeReferenceSlot.load()];
     slot.audio = newAudio;
     slot.lufs = lufs;
+    slot.sampleRate = sampleRate;
 
     rebuildReferenceWaveform();
 }
@@ -447,6 +453,8 @@ void LudensScopeProcessor::switchReferenceSlot (int slot)
 
     referenceLength.store (length);
     referencePosition.store (0);
+    referenceSampleRate.store (next.sampleRate);
+    referenceFraction.store (0.0);
     referenceLoopStart.store (0);
     referenceLoopEnd.store (0);
     referencePlaying.store (false);
@@ -535,7 +543,7 @@ void LudensScopeProcessor::setReferencePositionSeconds (double seconds) noexcept
     if (length <= 0)
         return;
 
-    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const double rate = referenceRateHz();
     const auto position = (std::int64_t) std::llround (
         juce::jlimit (0.0, (double) length, seconds * rate));
 
@@ -550,7 +558,7 @@ void LudensScopeProcessor::setReferenceLoopRange (double startSeconds, double en
     if (length <= 0)
         return;
 
-    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const double rate = referenceRateHz();
 
     auto start = (std::int64_t) std::llround (
         juce::jlimit (0.0, (double) length, startSeconds * rate));
@@ -681,7 +689,7 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
                         if (length > 0)
                         {
-                            const auto sample = (std::int64_t) std::llround (*time * getSampleRate());
+                            const auto sample = (std::int64_t) std::llround (*time * referenceRateHz());
                             referencePosition.store (juce::jlimit ((std::int64_t) 0, length, sample),
                                                      std::memory_order_relaxed);
                         }
@@ -731,7 +739,17 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const auto loopBegin = useRegion ? loopStart : 0;
             const auto effectiveEnd = useRegion ? loopEnd : length;
 
+            // One file sample is not one device sample: step by the rate ratio
+            // and interpolate, or a 44.1 kHz reference on a 48 kHz device plays
+            // fast and thin.
+            const double fileRate = referenceSampleRate.load (std::memory_order_relaxed);
+            const double deviceRate = getSampleRate();
+            const double step = (fileRate > 0.0 && deviceRate > 0.0)
+                                    ? juce::jlimit (0.25, 4.0, fileRate / deviceRate)
+                                    : 1.0;
+
             auto pos = referencePosition.load (std::memory_order_relaxed);
+            double fraction = referenceFraction.load (std::memory_order_relaxed);
             bool stillPlaying = playing || hostPlaying;
             float targetMix = ((audible || monitoring) && (playing || hostPlaying)) ? 1.0f : 0.0f;
 
@@ -746,11 +764,27 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
                 if (stillPlaying && length > 0 && pos < effectiveEnd)
                 {
-                    const auto p = (int) (pos % length);
-                    refL = audio->getSample (0, p);
-                    refR = refChannels > 1 ? audio->getSample (1, p) : refL;
+                    const auto p0 = (int) (pos % length);
+                    const auto p1 = (int) ((pos + 1) % length);
+                    const float t = (float) fraction;
 
-                    if (++pos >= effectiveEnd)
+                    refL = audio->getSample (0, p0) * (1.0f - t)
+                         + audio->getSample (0, p1) * t;
+                    refR = refChannels > 1
+                               ? audio->getSample (1, p0) * (1.0f - t)
+                                     + audio->getSample (1, p1) * t
+                               : refL;
+
+                    fraction += step;
+                    const auto whole = (std::int64_t) fraction;
+
+                    if (whole > 0)
+                    {
+                        pos += whole;
+                        fraction -= (double) whole;
+                    }
+
+                    if (pos >= effectiveEnd)
                     {
                         if (mirror)
                         {
@@ -761,6 +795,7 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                         else
                         {
                             pos = loopBegin;
+                            fraction = 0.0;
                         }
                     }
                 }
@@ -775,6 +810,7 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             }
 
             referencePosition.store (pos, std::memory_order_relaxed);
+            referenceFraction.store (fraction, std::memory_order_relaxed);
 
             if (mirror)
                 referencePlaying.store (mirrorHostPlaying, std::memory_order_relaxed);

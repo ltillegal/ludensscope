@@ -1052,7 +1052,7 @@ void LudensScopeEditor::timerCallback()
         correlation += 0.25f * (instant - correlation);
     }
 
-    const double referenceRate = preparedSampleRate > 0.0 ? preparedSampleRate : 48000.0;
+    const double referenceRate = processor.referenceRateHz();
 
     undoButton.setEnabled (processor.hasUndo());
 
@@ -1493,7 +1493,7 @@ void LudensScopeEditor::handleReferenceLoaded (const juce::File& file, int targe
     hasReference = true;
     refreshReferenceCurve();
 
-    processor.setReferenceAudio (std::move (analysis.audio), analysis.lufs);
+    processor.setReferenceAudio (std::move (analysis.audio), analysis.lufs, analysis.sampleRate);
     processor.clearUndo();
     referencePath = file.getFullPathName();
     processor.setReferenceCurveInfo (referencePath, analysis.levels.data(), true);
