@@ -178,6 +178,11 @@ public:
 
     // Help page behind OPTIONS -> About.
     void updateGenreButton();
+
+    // A standalone window restored onto a display that no longer exists opens
+    // off-screen: the app runs, the menu bar shows it, and there is no window.
+    // Pull it back onto the primary display when that happens.
+    void ensureWindowVisible();
     void showHelp();
     void closeHelp();
     bool isHelpVisible() const noexcept { return helpOverlay != nullptr; }

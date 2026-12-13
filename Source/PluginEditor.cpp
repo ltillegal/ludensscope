@@ -618,6 +618,19 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     startTimerHz (30);
     openEditors().add (this);
+
+    // The window is restored after the editor exists, so check once the message
+    // loop has it: a standalone that opens where a display used to be runs with
+    // an invisible window otherwise.
+    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    {
+        juce::Component::SafePointer<LudensScopeEditor> safe (this);
+        juce::MessageManager::callAsync ([safe]
+        {
+            if (safe != nullptr)
+                safe->ensureWindowVisible();
+        });
+    }
 }
 
 LudensScopeEditor::~LudensScopeEditor()
@@ -3103,6 +3116,43 @@ void LudensScopeEditor::applyEdition()
     applyGenreVisibility();
     resized();
     repaint();
+}
+
+void LudensScopeEditor::ensureWindowVisible()
+{
+    if (processor.wrapperType != juce::AudioProcessor::wrapperType_Standalone)
+        return;
+
+    auto* top = getTopLevelComponent();
+
+    if (top == nullptr)
+        return;
+
+    const auto bounds = top->getScreenBounds();
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+
+    // getDisplayForPoint returns the nearest display when the point is off every
+    // screen, which is exactly the case this guards against.
+    const auto* display = displays.getDisplayForPoint (bounds.getCentre().toFloat());
+
+    if (display != nullptr)
+    {
+        const auto visible = display->userArea.getIntersection (bounds);
+
+        // A sliver on screen is still usable; only a window with no usable
+        // overlap counts as lost.
+        if (visible.getWidth() > 80 && visible.getHeight() > 40)
+            return;
+    }
+
+    const auto* primary = displays.getPrimaryDisplay();
+
+    if (primary == nullptr)
+        return;
+
+    const auto target = primary->userArea;
+    top->setBounds (target.withSizeKeepingCentre (juce::jmin (bounds.getWidth(), target.getWidth()),
+                                                  juce::jmin (bounds.getHeight(), target.getHeight())));
 }
 
 void LudensScopeEditor::updateGenreButton()
