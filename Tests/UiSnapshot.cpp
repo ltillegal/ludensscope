@@ -1880,6 +1880,7 @@ int main (int argc, char** argv)
     testView.genreSleeveSlope = 4;
     testView.referenceCurve = 1;
     testView.sleeveOnReference = 0;
+    testView.averageTimeIndex = 3;   // 5 s, so the v24 field is exercised
     testView.fullscreenReference = 0;
     testView.matchSource = 1;
     testView.spanIndex = 2;
@@ -1919,7 +1920,8 @@ int main (int argc, char** argv)
                               && restoredView.genreSleeveRange == 3
                               && restoredView.genreSleeveSlope == 4
                               && restoredView.referenceCurve == 1
-                              && restoredView.sleeveOnReference == 0;
+                              && restoredView.sleeveOnReference == 0
+        && restoredView.averageTimeIndex == 3;
     const bool viewPersisted = restoredView.guidesEnabled == 1
         && restoredView.guidePreset == 2
         && restoredView.sideCurve == 1

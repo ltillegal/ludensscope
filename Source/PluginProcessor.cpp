@@ -769,7 +769,12 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 if (stillPlaying && length > 0 && pos < effectiveEnd)
                 {
                     const auto p0 = (int) (pos % length);
-                    const auto p1 = (int) ((pos + 1) % length);
+                    // Interpolation may look one sample ahead, but not past the
+                    // end of the loop region: at the boundary that sample is the
+                    // start of the loop again, and pulling it in early is what
+                    // clicks. Clamp to the last sample the region owns.
+                    const auto next = juce::jmin (pos + 1, effectiveEnd - 1);
+                    const auto p1 = (int) (next % length);
                     const float t = (float) fraction;
 
                     refL = audio->getSample (0, p0) * (1.0f - t)

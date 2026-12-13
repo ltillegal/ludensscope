@@ -25,8 +25,8 @@ BANDS_HZ = [25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0,
 MIN_HZ, MAX_HZ, BINS = 20.0, 20000.0, 512
 ANCHOR_LO, ANCHOR_HI = 100.0, 10000.0
 
-SOURCE_NOTE = ("// Источник: Tools/AnalyzeFiles.cpp (LudensScopeAnalyze --spectrum) "
-               "и Tools/make_genre_header.py.")
+SOURCE_NOTE = ("// Source: Tools/AnalyzeFiles.cpp (LudensScopeAnalyze --spectrum) "
+               "and Tools/make_genre_header.py.")
 
 
 def bin_hz(index):
