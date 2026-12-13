@@ -683,24 +683,6 @@ public:
         g.setColour (theme::accent2.withAlpha (0.55f));
         g.strokePath (peakPath, juce::PathStrokeType (1.0f));
 
-        if (showSide && hasSide)
-        {
-            juce::Path sidePath;
-
-            for (int s = 0; s < steps; ++s)
-            {
-                const float fraction = (float) s / (float) (steps - 1);
-                const float x = xFor (fraction);
-                const float y = yFor (levelAt (sideLevels, fraction));
-
-                if (s == 0) sidePath.startNewSubPath (x, y);
-                else        sidePath.lineTo (x, y);
-            }
-
-            g.setColour (theme::cold.withAlpha (0.75f));
-            g.strokePath (sidePath, juce::PathStrokeType (1.1f));
-        }
-
         if (hasReference && showReferenceCurve)
         {
             if (hasReferenceBand)
@@ -1004,6 +986,28 @@ public:
                     x += pillWidth + pillGap;
                 }
             }
+        }
+
+        // The M/S curve is drawn last: it used to sit under the difference
+        // shading and under a strip, and its colour was close enough to the
+        // live curve that "is it on?" was a fair question. Violet, thicker,
+        // and on top.
+        if (showSide && hasSide)
+        {
+            juce::Path sidePath;
+
+            for (int s = 0; s < steps; ++s)
+            {
+                const float fraction = (float) s / (float) (steps - 1);
+                const float x = xFor (fraction);
+                const float y = yFor (levelAt (sideLevels, fraction));
+
+                if (s == 0) sidePath.startNewSubPath (x, y);
+                else        sidePath.lineTo (x, y);
+            }
+
+            g.setColour (juce::Colour (0xffc39bff));
+            g.strokePath (sidePath, juce::PathStrokeType (1.7f));
         }
 
         drawSpectrumLegend (g, plot);
@@ -1530,13 +1534,15 @@ private:
     // reference placeholder owns this corner when the reference is not loaded.
     void drawSpectrumLegend (juce::Graphics& g, juce::Rectangle<float> plot) const
     {
-        if ((genreIndex < 0 && ! (hasReference && showReferenceCurve))
+        const bool sideRow = showSide && hasSide;
+
+        if ((genreIndex < 0 && ! (hasReference && showReferenceCurve) && ! sideRow)
             || referencePlaceholder.isNotEmpty())
             return;
 
         const float s = uiScale;
         const bool refRow = hasReference && showReferenceCurve;
-        const int rows = 1 + (genreIndex >= 0 ? 1 : 0) + (refRow ? 1 : 0);
+        const int rows = 1 + (genreIndex >= 0 ? 1 : 0) + (refRow ? 1 : 0) + (sideRow ? 1 : 0);
         const float rowHeight = 12.0f * s;
         const float width = 158.0f * s;
         const float height = 6.0f * s + rowHeight * (float) rows;
@@ -1588,6 +1594,10 @@ private:
 
         if (refRow)
             drawRow ("REF", theme::text, true);
+
+        // Without this the violet line is another unexplained curve.
+        if (sideRow)
+            drawRow ("SIDE  M/S", juce::Colour (0xffc39bff), false);
     }
 
     // Mean of a display curve over 100 Hz - 10 kHz. The REF and the sleeve
