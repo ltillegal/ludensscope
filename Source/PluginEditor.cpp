@@ -1612,7 +1612,6 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Reference file" : "Reference file (PRO)");
     displayMenu.addItem (762, "REF curve", full, showReferenceCurve);
-    displayMenu.addItem (763, "Sleeve on REF", full, sleeveOnReference);
 
     displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Gain staging" : "Gain staging (PRO)");
@@ -1685,6 +1684,10 @@ void LudensScopeEditor::showFftMenu()
     experimentalMenu.addSectionHeader ("Experimental");
     experimentalMenu.addItem (770, full ? "Genres (fullscreen FFT)" : "Genres [PRO]", full,
                               experimentalGenres);
+    // Everything about the genre sleeve lives in the experimental tab, not
+    // scattered through Display: the sleeve is an experiment you switch on here,
+    // and its "on REF" choice is part of the same experiment.
+    experimentalMenu.addItem (763, "Sleeve on REF", full && experimentalGenres, sleeveOnReference);
     menu.addSubMenu ("Experimental", experimentalMenu);
 
     menu.addSeparator();

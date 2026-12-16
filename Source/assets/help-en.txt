@@ -38,7 +38,6 @@ These settings change how the picture is drawn, not how it is measured.
 - Side (M/S) curve: shows the side signal on its own, which is where the width and the stereo effects live.
 - Stereo field by band: a strip along the bottom that shows, band by band, how wide the material is. Something narrow in one band is often what makes a mix feel crowded.
 - REF curve: draws the reference as a dashed curve. Off by default, because some people prefer only the filled comparison.
-- Sleeve on REF: puts the GENRES sleeve on the reference file instead of on your own material.
 - Gain staging reference lines: marks the 0 VU line, with -18 dBFS (EBU) or -20 dBFS (SMPTE) as the reference.
 - Fullscreen FFT: the same as the FULL button.
 - Reference in fullscreen: keeps the REF curve visible when the spectrum goes fullscreen.
@@ -56,6 +55,7 @@ GENRES is an experiment, switched on in OPTIONS, Experimental. The profile is pi
 It draws a sleeve: a corridor of where a genre usually sits, plus its median line. Pick a genre and the sleeve shows the shape that genre has in the measured material, while its level is anchored on what you are listening to, so you can see how far your track is from the genre's own balance.
 - RANGE moves the sleeve up and down; SLOPE tilts it around 1 kHz.
 - The corridor and the median can be hidden separately, if you only want one of them.
+- Sleeve on REF: puts the GENRES sleeve on the reference file instead of on your own material.
 - The profiles are measured from lossless masters. Seven of them are newer: UK drill, drift phonk, hyperpop, slap house, speech, lo-fi and chillhop. LO-FI and CHILLHOP are a pair worth comparing: lo-fi is the tape sound, warm at 80 Hz and rolled off above 12 kHz, while chillhop keeps the warmth but not the tape, so its top stays closer to hip-hop. If a track sits between the two sleeves, it is a beat with a warm top, not a tape master. SPEECH is measured from spoken word recorded three different ways - a studio corpus on two microphones, a radio drama, and voice-over takes - so its top end is still closer to microphone noise than to voice, but it is no longer one microphone's noise.
 
 ## EXPORT
