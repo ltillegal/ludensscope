@@ -166,6 +166,22 @@ public:
 
     bool isGenreSleevePanelOpen() const noexcept { return genreSleevePanel != nullptr; }
     void closeGenreSleevePanelForTesting() { closeGenreSleevePanel(); }
+    void setAverageTimeForTesting (int index)
+    {
+        averageTimeIndex = juce::jlimit (0, 4, index);
+        averageCurveValid = false;
+    }
+
+    float averageCurveDbForTesting (int bin) const
+    {
+        return averageCurve[(size_t) juce::jlimit (0, (int) averageCurve.size() - 1, bin)];
+    }
+
+    float liveDbForTesting (int bin) const
+    {
+        return analyzer.levels()[(size_t) juce::jlimit (0, SpectrumAnalyzer::numBins - 1, bin)];
+    }
+
     void setHelpLanguageForTesting (int language)
     {
         if (helpOverlay != nullptr)

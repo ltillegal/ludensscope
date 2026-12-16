@@ -726,6 +726,58 @@ namespace
         return ok;
     }
 
+bool testAverageTimeCurve()
+{
+    // Average time must keep tracking the signal, just slowly. A curve that
+    // stops moving when the mode is on is the reported "freeze".
+    LudensScopeProcessor processor;
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+
+    auto* editor = new LudensScopeEditor (processor);
+    editor->setAverageTimeForTesting (2);   // 3 s
+
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    double phase = 0.0;
+    float first = 0.0f, last = 0.0f, lastLive = 0.0f;
+    float previous = 0.0f;
+    bool moved = false;
+
+    for (int block = 0; block < 600; ++block)
+    {
+        // A second of loud, then a second of quiet: the averaged curve has to
+        // follow the drop, just slowly.
+        const float amp = block < 300 ? 0.7f : 0.02f;
+
+        for (int i = 0; i < 512; ++i)
+        {
+            phase += 2.0 * pi * 1000.0 / 48000.0;
+            const float s = amp * (float) std::sin (phase);
+            buffer.setSample (0, i, s);
+            buffer.setSample (1, i, s);
+        }
+
+        processor.processBlock (buffer, midi);
+        editor->timerCallback();
+
+        const float shown = editor->averageCurveDbForTesting (290);
+
+        if (block == 299) first = shown;            // end of the loud second
+        if (block > 299 && std::abs (shown - previous) > 0.05f) moved = true;
+        previous = shown;
+        last = shown;
+        lastLive = editor->liveDbForTesting (290);
+    }
+
+    const bool ok = moved && last < first - 3.0f && last > lastLive + 1.0f;
+    std::printf ("average time tracks: loud %.1f quiet %.1f live %.1f (%s)\n",
+                 first, last, lastLive, ok ? "ok" : "FAIL");
+
+    delete editor;
+    return ok;
+}
+
 int main (int argc, char** argv)
 {
     // The UI snapshot exercises the FULL feature set; the licence logic is
@@ -2331,10 +2383,12 @@ int main (int argc, char** argv)
     const bool licenceOk = testLicence();
     const bool activationOk = testMachineActivation();
     const bool referenceRateParityOk = testReferenceRateParity();
+    const bool averageTimeOk = testAverageTimeCurve();
     const bool liteLayoutOk = testLiteLayout (argc > 1);
 
     return clipped == 2 && undoOk && referenceOk && gainOk && seekOk
            && referenceRateParityOk
+           && averageTimeOk
            && snapshotPersisted && settingsPersisted && truncatedStateRejected
            && sourceOk
            && referencePersisted
