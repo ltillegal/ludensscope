@@ -6,7 +6,7 @@ The big curve is the spectrum: what is happening right now. The dashed REF curve
 ## THE BUTTONS ON THE RIGHT
 These are the main controls. Everything here is also available from OPTIONS, but the rail is faster.
 
-- OPTIONS: the full menu. FFT settings, display, reference, export, updates and this help page live there.
+- OPTIONS: the full menu. FFT settings, display, target curve, export, the experiments, updates and this help page live there.
 - GUIDES: shows the placement guides, the faint zones that tell you where the fundamental of a kick, a snare, vocals and hats usually sit. Shift-click or Alt-click a zone to solo that band and hear only what lives there. A second click brings the rest back. The sets are grouped by material: GENERAL, URBAN (hip-hop, drill, phonk, hyperpop, R&B, lo-fi), BAND (pop, rock, metal, acoustic) and OTHER (jazz, orchestral, speech), so you pick the one that matches the track rather than reading numbers. SPEECH is the odd one out: it is not music, and its bands follow spoken word - rumble below 80 Hz, fundamentals at 80-300, intelligibility 800-2000, sibilance above 5 kHz. GENERAL makes no instrument claims at all - SUB, BASS, LOW, LOWMID, MID, UPMID, PRES, HIMID, AIR - because it is the set you pick before you know what is in the track. The other sets are band roles too, not exclusive instrument maps: a bass fundamental runs 41-294 Hz, which is also where a kick's roundness lives, so no partition can honestly call one band "the bass" and the next "the kick". The cut points follow published ranges - sub 20-60, bass 60-200, kick bottom 50-100 and roundness 100-250, snare body 150-250, voice intelligibility 2.5-5 kHz. Those are physical ranges rather than fashion, and the 2024 charts still repeat them; where genres do drift, the sleeve and the four measured sets (drill, phonk, hyperpop, slap house) are what we go by, not a chart.
 - SPAN: zooms the frequency axis. It steps from the whole 20 Hz to 20 kHz down to a 10, 8, 6, 4, 2 and 1 octave window, so you can look closely at one part of the range.
 - SNAP: switches between the four snapshot slots A, B, C and D. A snapshot is a curve you stored to compare against later. The dots under the button show which slots are filled.
@@ -43,11 +43,10 @@ These settings change how the picture is drawn, not how it is measured.
 - Reference in fullscreen: keeps the REF curve visible when the spectrum goes fullscreen.
 
 ## REFERENCE AND SNAPSHOTS
-- Loading: drop a file on the window and pick "Load as reference", or use OPTIONS, Reference. Four slots A to D hold four references, so you can keep a few targets ready.
+- Loading: drop a file on the window and pick "Load as reference", or click REF FILE in the reference strip. Four slots A to D hold four references, so you can keep a few targets ready.
 - PLAY and STOP: PLAY runs the reference and turns into play/pause while it plays; STOP stops it and keeps the position.
 - ORIG and REF: ORIG mutes the reference and lets your material play. REF makes the reference audible again. The reference transport keeps running either way, so switching does not lose your place.
 - LOOP: sets loop points, useful when you want the same eight bars on repeat while you compare.
-- Suggested EQ: turns the gap between your curve and the reference into a list of moves you can read, based on the REF file or on the genre corridor.
 - Curve presets: save the current target curve, load it back later, or delete it. This is how you keep a house curve between sessions.
 
 ## GENRES
@@ -57,6 +56,12 @@ It draws a sleeve: a corridor of where a genre usually sits, plus its median lin
 - The corridor and the median can be hidden separately, if you only want one of them.
 - Sleeve on REF: puts the GENRES sleeve on the reference file instead of on your own material.
 - The profiles are measured from lossless masters. Seven of them are newer: UK drill, drift phonk, hyperpop, slap house, speech, lo-fi and chillhop. LO-FI and CHILLHOP are a pair worth comparing: lo-fi is the tape sound, warm at 80 Hz and rolled off above 12 kHz, while chillhop keeps the warmth but not the tape, so its top stays closer to hip-hop. If a track sits between the two sleeves, it is a beat with a warm top, not a tape master. SPEECH is measured from spoken word recorded three different ways - a studio corpus on two microphones, a radio drama, and voice-over takes - so its top end is still closer to microphone noise than to voice, but it is no longer one microphone's noise.
+
+## SUGGESTED EQ
+Suggested EQ is an experiment as well, switched on in OPTIONS, Experimental. It turns the gap between your curve and the target into a list of moves you can read, and it takes the target from one of two sources.
+- REF file: the moves come from the loaded reference. Needs a reference.
+- Genre corridor: the moves come from the selected genre sleeve's median. Needs GENRES and a profile.
+Most of the time the reference is the answer; the genre corridor is for when there is no reference yet and the sleeve is already close.
 
 ## EXPORT
 - Snapshots (CSV): one row per band for the stored snapshots, for spreadsheets.

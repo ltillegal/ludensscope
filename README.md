@@ -153,7 +153,7 @@ cmake --build --preset dev -j$(nproc)
    ~1/3 octave and never narrower than 4.5 dB, so it stays a continuous band.
    Its level sits on the loaded REF track (otherwise on a slow average of the
    live curve), so it is compared with the material instead of floating at an
-   arbitrary level; `OPTIONS → Display → Sleeve on REF` turns that anchoring
+   arbitrary level; `OPTIONS → Experimental → Sleeve on REF` turns that anchoring
    off. The dashed spectrum of the loaded REF file is opt-in as well
    (`OPTIONS → Display → REF curve`, off by default). Right-click in the plot
    or `Sleeve settings...` in the genre menu opens `GENRE SLEEVE`: sleeve
@@ -164,8 +164,8 @@ cmake --build --preset dev -j$(nproc)
    corner names LIVE / GENRE / REF. The `SNAP` button in the right rail cycles
    the snapshot slots A-D.
 
-   The `OPTIONS` button opens a menu with `FFT`, `Display`, `Reference` and
-   `Export` submenus: window size 2048–16384, window function
+   The `OPTIONS` button opens a menu with `FFT`, `Display`, `Target curve`,
+   `Export` and `Experimental` submenus: window size 2048–16384, window function
    (Hann / Blackman-Harris / Flat-top), smoothing speed (Fast / Medium /
    Slow), tilt +3 or +4.5 dB/oct, 1/1, 1/3 or 1/6 octave smoothing, FFT overlap
    2x/4x. The three strongest peaks are labelled
@@ -273,9 +273,9 @@ calibration switches between **0 VU = -18 dBFS (EBU)** and **-20 dBFS
 separate L/R needle indicators in a rectangular window; needles rest left.
 
 The REF curve shows the power average plus a **p10-p90** band (the
-reference's variation over time); `OPTIONS → Reference → Suggested EQ (REF)` lists up to
+reference's variation over time); `OPTIONS → Experimental → Suggested EQ → REF file` lists up to
 four broad `CUT/BOOST` hints from the difference of the average spectra
-(read-only, no processing). `Suggested EQ (GENRE)` compares each octave band
+(read-only, no processing). `Suggested EQ → Genre corridor` compares each octave band
 with the selected genre's p10-p90 corridor, anchored to the mix over
 100 Hz - 10 kHz, so no reference file is needed; a band inside the corridor
 gets no hint, and one outside gets a cut/boost to the nearest edge rather

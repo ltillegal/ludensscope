@@ -1612,6 +1612,7 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Reference file" : "Reference file (PRO)");
     displayMenu.addItem (762, "REF curve", full, showReferenceCurve);
+    displayMenu.addItem (761, "Reference in fullscreen", full, fullscreenReference);
 
     displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Gain staging" : "Gain staging (PRO)");
@@ -1627,20 +1628,10 @@ void LudensScopeEditor::showFftMenu()
         displayMenu.addItem (745 + i, averageLabels[i], true, averageTimeIndex == i);
 
     displayMenu.addItem (760, "Fullscreen FFT  (E)", true, fftExpanded);
-    displayMenu.addItem (761, "Reference in fullscreen", full, fullscreenReference);
 
     menu.addSubMenu ("Display", displayMenu);
 
     juce::PopupMenu referenceMenu;
-    juce::PopupMenu suggestedEqMenu;
-    suggestedEqMenu.addItem (730, "REF file",
-                             full && (hasReference || (showMatch && matchSource == 0)),
-                             showMatch && matchSource == 0);
-    suggestedEqMenu.addItem (731, "Genre corridor",
-                             full && genreFeatureEnabled() && genreProfileIndex >= 0,
-                             showMatch && matchSource == 1);
-    referenceMenu.addSubMenu (full ? "Suggested EQ" : "Suggested EQ [PRO]", suggestedEqMenu);
-    referenceMenu.addSeparator();
     referenceMenu.addSectionHeader (full ? "Curve presets" : "Curve presets (PRO)");
     referenceMenu.addItem (1000, "Save current curve...", full, false);
 
@@ -1665,7 +1656,9 @@ void LudensScopeEditor::showFftMenu()
     if (targetCurveActive)
         referenceMenu.addItem (1001, "Clear target", full, false);
 
-    menu.addSubMenu ("Reference", referenceMenu);
+    // The reference file itself is chosen on the strip, so this menu is only
+    // the target-curve presets: name it after what it holds.
+    menu.addSubMenu ("Target curve", referenceMenu);
 
     bool anySnapshot = false;
 
@@ -1680,14 +1673,23 @@ void LudensScopeEditor::showFftMenu()
                         full);
     menu.addSubMenu ("Export", exportMenu);
 
+    // Everything experimental lives here, grouped by feature: the genre sleeve
+    // with its own switch, and Suggested EQ with its two sources. Suggested EQ
+    // used to be a submenu of Reference, which made the experiment look like
+    // part of the reference workflow.
     juce::PopupMenu experimentalMenu;
-    experimentalMenu.addSectionHeader ("Experimental");
+    experimentalMenu.addSectionHeader ("Genres");
     experimentalMenu.addItem (770, full ? "Genres (fullscreen FFT)" : "Genres [PRO]", full,
                               experimentalGenres);
-    // Everything about the genre sleeve lives in the experimental tab, not
-    // scattered through Display: the sleeve is an experiment you switch on here,
-    // and its "on REF" choice is part of the same experiment.
     experimentalMenu.addItem (763, "Sleeve on REF", full && experimentalGenres, sleeveOnReference);
+    experimentalMenu.addSeparator();
+    experimentalMenu.addSectionHeader ("Suggested EQ");
+    experimentalMenu.addItem (730, "REF file",
+                              full && (hasReference || (showMatch && matchSource == 0)),
+                              showMatch && matchSource == 0);
+    experimentalMenu.addItem (731, "Genre corridor",
+                              full && genreFeatureEnabled() && genreProfileIndex >= 0,
+                              showMatch && matchSource == 1);
     menu.addSubMenu ("Experimental", experimentalMenu);
 
     menu.addSeparator();
