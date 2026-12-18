@@ -52,6 +52,18 @@ if [[ "$BUNDLE_VERSION" != "$VERSION" ]]; then
   exit 1
 fi
 
+# The VST3 binary carries its own version in moduleinfo.json, written when the
+# VST3 target is built. Rebuilding only the Standalone target left a stale
+# 1.3.32 VST3 inside a 1.5.0 package, and Cubase reads that file.
+MODULE_VERSION=$(grep -o '"Version"[[:space:]]*:[[:space:]]*"[^"]*"' \
+                    "$ART/VST3/LudensScope.vst3/Contents/Resources/moduleinfo.json" 2>/dev/null \
+                    | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+if [[ "$MODULE_VERSION" != "$VERSION" ]]; then
+  echo "error: VST3 moduleinfo says version '$MODULE_VERSION' but this package is '$VERSION'" >&2
+  echo "       the plug-in targets are stale: build all targets, not just Standalone" >&2
+  exit 1
+fi
+
 # Ad-hoc Apple signature for everything except AAX.
 for bundle in "$ART/VST3/LudensScope.vst3" \
               "$ART/AU/LudensScope.component" \

@@ -39,6 +39,18 @@ for artefact in "$ARTEFACTS/VST3/LudensScope.vst3" \
   fi
 done
 
+# Same trap as on macOS: the VST3 binary writes its version into moduleinfo.json
+# when it is built, so a stale plug-in target inside a fresh package is visible
+# to every host that lists the plug-in version.
+MODULE_VERSION=$(grep -o '"Version"[[:space:]]*:[[:space:]]*"[^"]*"' \
+                    "$ARTEFACTS/VST3/LudensScope.vst3/Contents/Resources/moduleinfo.json" 2>/dev/null \
+                    | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+if [[ "$MODULE_VERSION" != "$VERSION" ]]; then
+  echo "package-linux.sh: VST3 moduleinfo says version '$MODULE_VERSION' but this package is '$VERSION'" >&2
+  echo "                  build all targets, not just Standalone" >&2
+  exit 1
+fi
+
 if [[ "$DEB_ARCH" == "arm64" ]]; then
   DEB_NAME="LudensScope-linux-arm64.deb"
 else

@@ -28,6 +28,17 @@ try {
         throw "artefact says version '$builtVersion' but this package is '$Version' - reconfigure with -DLUDENSCOPE_VERSION=$Version and rebuild"
     }
 
+    # moduleinfo.json is written when the VST3 target is built, so it catches a
+    # stale plug-in in a fresh package (a Standalone-only rebuild).
+    $moduleInfo = "build\LudensScope_artefacts\Release\VST3\LudensScope.vst3\Contents\Resources\moduleinfo.json"
+    if (-not (Test-Path $moduleInfo)) {
+        throw "no VST3 moduleinfo.json - build the plug-in targets first"
+    }
+    $moduleVersion = (Get-Content $moduleInfo -Raw | ConvertFrom-Json).Version
+    if ($moduleVersion -ne $Version) {
+        throw "VST3 moduleinfo says version '$moduleVersion' but this package is '$Version' - build all targets"
+    }
+
     $template = Get-Content (Join-Path $PSScriptRoot "package-windows.nsi") -Raw
     $script = $template.Replace("__VERSION__", $Version).Replace("__VERSION4__", "$Version.0")
     Set-Content -Path "LudensScope.nsi" -Value $script -Encoding UTF8
