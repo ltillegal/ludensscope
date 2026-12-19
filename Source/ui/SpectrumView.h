@@ -1429,6 +1429,21 @@ private:
             || label == "doom" || label == "core" || label == "black";
     }
 
+    // Vinyl rips get their own profiles, labelled "<style> vinyl": the master
+    // differs in the extremes and the menu should say which one you are picking.
+    static bool isVinylGenre (int index) noexcept
+    {
+        if (index < 0 || index >= genreprofiles::count())
+            return false;
+
+        const auto* gp = genreprofiles::all[index];
+
+        if (gp == nullptr)
+            return false;
+
+        return juce::String (gp->label).endsWith (" vinyl");
+    }
+
     void showGenreMenu (juce::Component* target = nullptr)
     {
         const int count = genreprofiles::count();
@@ -1437,6 +1452,7 @@ private:
             return;
 
         juce::PopupMenu metal;
+        juce::PopupMenu vinyl;
         juce::PopupMenu menu;
         menu.addSectionHeader ("Genre profile");
 
@@ -1448,7 +1464,7 @@ private:
         {
             const auto* gp = genreprofiles::all[i];
 
-            if (gp == nullptr || ! isMetalGenre (i))
+            if (gp == nullptr || ! isMetalGenre (i) || isVinylGenre (i))
                 continue;
 
             metal.addItem (i + 1,
@@ -1465,6 +1481,15 @@ private:
 
             if (gp == nullptr)
                 continue;
+
+            if (isVinylGenre (i))
+            {
+                vinyl.addItem (i + 1,
+                               juce::String (gp->label).toUpperCase()
+                                   + "   n=" + juce::String (gp->measured),
+                               true, i == genreIndex);
+                continue;
+            }
 
             if (isMetalGenre (i))
             {
@@ -1487,6 +1512,9 @@ private:
 
         if (! metalAdded && metal.getNumItems() > 0)
             menu.addSubMenu ("METAL", metal);
+
+        if (vinyl.getNumItems() > 0)
+            menu.addSubMenu ("VINYL", vinyl);
 
         // The chip that used to open the sleeve panel is off, so the settings
         // need a home in the menu the button opens.
