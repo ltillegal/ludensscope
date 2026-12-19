@@ -110,9 +110,15 @@ def update_all(text, idents):
         raise SystemExit("all[] not found in header")
     entries = [line.strip() for line in match.group(2).splitlines() if line.strip()]
     entries = [line for line in entries if line.rstrip(',') != ""]
-    kept = [line for line in entries
-            if line[len("&"):].rstrip(",") not in idents]
-    appended = ["&{},".format(ident) for ident in idents]
+    wanted = set(idents)
+    present = {line[len("&"):].rstrip(",") for line in entries}
+    # Replacing a profile must not move it to the end of the menu: the order in
+    # all[] is the order the GENRE menu shows, so replace in place and append
+    # only the idents that were not there yet.
+    kept = [("&{},".format(line[len("&"):].rstrip(",")) if line[len("&"):].rstrip(",") in wanted
+             else line)
+            for line in entries]
+    appended = ["&{},".format(ident) for ident in idents if ident not in present]
     body = "".join("        {}\n".format(line) for line in kept + appended)
     return text[:match.start()] + match.group(1) + body + match.group(3) + text[match.end():]
 

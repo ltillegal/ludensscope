@@ -2,6 +2,11 @@
 
 ## 1.5.0
 
+- Metal profiles were recalibrated from a lossless corpus: HEAVY n=2 -> 144,
+  DEATH 10 -> 205, DOOM 15 -> 74, CORE 8 -> 46, BLACK 8 -> 73, NOISE 6 -> 95,
+  PROG 17 -> 18 (King Crimson added). Vinyl rips from the same drop are kept
+  in the same profiles rather than split out: per subgenre there were only
+  one or two records, too few for a corridor of their own.
 - Reference loop markers and saved positions now convert with the reference
   file's own sample rate, so changing the device rate mid-session (or reloading
   the project on another device) keeps the loop where it was set.
