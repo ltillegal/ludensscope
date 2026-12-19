@@ -260,19 +260,24 @@ int main (int argc, char** argv)
 
     for (int i = 1; i < argc; ++i)
     {
-        const juce::String arg (argv[i]);
+        // argv is UTF-8 on every platform we build for, and String (const char*)
+        // treats bytes above 127 as Latin-1: an en dash in a folder name turned
+        // into three mojibake characters and the file was reported missing.
+        const juce::String arg (juce::String::fromUTF8 (argv[i]));
 
         if (arg == "--target" && i + 1 < argc)
         {
-            target = juce::String (argv[++i]).getFloatValue();
+            target = juce::String::fromUTF8 (argv[++i]).getFloatValue();
         }
         else if (arg == "--out" && i + 1 < argc)
         {
-            outFile = juce::File::getCurrentWorkingDirectory().getChildFile (argv[++i]);
+            outFile = juce::File::getCurrentWorkingDirectory().getChildFile (
+                             juce::String::fromUTF8 (argv[++i]));
         }
         else if (arg == "--spectrum" && i + 1 < argc)
         {
-            spectrumFile = juce::File::getCurrentWorkingDirectory().getChildFile (argv[++i]);
+            spectrumFile = juce::File::getCurrentWorkingDirectory().getChildFile (
+                                 juce::String::fromUTF8 (argv[++i]));
         }
         else if (arg.startsWith ("--"))
         {
