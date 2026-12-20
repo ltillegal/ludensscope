@@ -40,7 +40,7 @@
   opens the list. The sleeve (p10-p90 corridor plus its median) runs from
   20 Hz to 20 kHz, keeps the genre's shape and sits on the loaded REF track
   (or on a slow average of the live curve when no REF is loaded; `OPTIONS ->
-  Display -> Sleeve on REF` turns that off). Profiles are band power, so they
+  Experimental -> Sleeve on REF` turns that off). Profiles are band power, so they
   are converted to the display's per-bin domain (-3 dB/oct); without that the
   sleeve sat ~20 dB too flat between 100 Hz and 10 kHz. The band is smoothed
   over ~1/3 octave with a 4.5 dB minimum half-width and a brighter median, so
@@ -66,7 +66,7 @@
   resizable box under the spectrum (drag its divider), and the waterfall is a
   fixed strip in the bottom row. That row - VU, stereo image, waterfall - is the
   height of the reference panel, so the strip and the analysis band line up.
-- Four new genre profiles ship with this build: UK drill, drift phonk,
+- Seven new genre profiles ship with this build: UK drill, drift phonk,
   hyperpop, slap house, speech, lo-fi and chillhop, so `GENRES` now cycles 25.
   They were calibrated from 253 lossless files - 32 drill, 35 phonk, 40
   hyperpop, 25 slap house, 74 spoken-word recordings, 33 lo-fi beats and 14
@@ -94,6 +94,30 @@
   before installing; the plugin version is visible in the header.
 - `Suggested EQ` follows the REF file or genre corridor; `RESET` keeps the
   loaded reference. Project state is v23.
+
+- OPTIONS is grouped by what it is now: `Experimental` holds the genre switch,
+  `Sleeve on REF` and `Suggested EQ` (flattened into its two sources, REF file
+  and Genre corridor); the old `Reference` submenu, which held only the
+  target-curve presets, is named `Target curve`, and `Reference in fullscreen`
+  sits next to `REF curve`.
+- The M/S curve is drawn last, violet and 1.7 px with a `SIDE M/S` legend row,
+  and breaks where there is no side signal instead of lying flat on the floor.
+- The oscilloscope draws one symmetrical peak envelope from both channels -
+  a solid body - instead of two washed-out min/max envelopes.
+- The reference plays at the file's own sample rate: playback steps by
+  fileRate/deviceRate with linear interpolation, loop markers, seek and MIRROR
+  convert with the file rate too, and interpolation no longer reads past the
+  loop end.
+- A standalone window restored onto a display that no longer exists is
+  re-centred on the primary display instead of opening off-screen.
+- The packagers refuse a package whose VST3 `moduleinfo.json` version differs
+  from the requested one, so a Standalone-only rebuild cannot ship an old
+  VST3 next to a 1.5.0 app.
+- The analyzer reads paths as UTF-8: an en dash or a curly apostrophe in a
+  folder name no longer makes it report the file as missing.
+- The genre menu grows a VINYL submenu for profiles labelled '<style> vinyl';
+  no such profile ships yet because there were only one or two vinyl records
+  per subgenre in the calibration drop.
 
 ## 1.3.11
 
