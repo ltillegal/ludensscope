@@ -24,5 +24,8 @@
 /press/*
   Cache-Control: public, max-age=0, must-revalidate
 
+/1.5/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /assets/*
   Cache-Control: public, max-age=86400
