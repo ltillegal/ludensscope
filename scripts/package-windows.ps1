@@ -34,7 +34,12 @@ try {
     if (-not (Test-Path $moduleInfo)) {
         throw "no VST3 moduleinfo.json - build the plug-in targets first"
     }
-    $moduleVersion = (Get-Content $moduleInfo -Raw | ConvertFrom-Json).Version
+    # JUCE writes moduleinfo.json with trailing commas, which ConvertFrom-Json
+    # refuses; the version is one plain field, so read it with a regex.
+    $moduleVersion = ""
+    $moduleMatch = Select-String -Path $moduleInfo -Pattern '"Version"\s*:\s*"([^"]+)"' |
+                    Select-Object -First 1
+    if ($moduleMatch) { $moduleVersion = $moduleMatch.Matches[0].Groups[1].Value }
     if ($moduleVersion -ne $Version) {
         throw "VST3 moduleinfo says version '$moduleVersion' but this package is '$Version' - build all targets"
     }
