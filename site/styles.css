@@ -534,6 +534,7 @@ h2 {
 .shot img {
   display: block;
   width: 100%;
+  height: auto;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(123, 238, 255, 0.12);
 }
