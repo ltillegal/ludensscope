@@ -37,7 +37,7 @@
 </script>
   <link rel="canonical" href="https://ludensscope.com/ru/">
   <link rel="icon" type="image/png" href="../assets/logo.png">
-  <link rel="stylesheet" href="../styles.css?v=1.5.0-3">
+  <link rel="stylesheet" href="../styles.css?v=1.5.0-4">
   <noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
 <link rel="alternate" hreflang="ru" href="https://ludensscope.com/ru/">
 <link rel="alternate" hreflang="en" href="https://ludensscope.com/">
@@ -147,7 +147,7 @@
           <li>25 откалиброванных профилей, от попа до блэк-метала — металлические поджанры пересобраны по 655 lossless-трекам</li>
           <li>Коридор и медиану можно сдвигать через RANGE и наклонять через SLOPE вокруг 1 кГц</li>
           <li>Системный звук на macOS 14.2+ через Core Audio process tap — без BlackHole и Screen Recording</li>
-          <li>Average time 1–10 с, M/S-кривая, пересобранные наборы гайдов и новая иконка приложения</li>
+          <li>Average time 1–10 с, M/S-кривая и пересобранные наборы гайдов</li>
         </ul>
         <div class="hero-actions reveal">
           <a class="btn btn-primary" href="1.5/">Что нового в 1.5</a>
@@ -297,25 +297,10 @@
       <div class="updates reveal" id="updates">
         <p class="updates-title">Последние обновления</p>
         <ul>
-          <li><span class="ver"><a href="1.5/">1.5.0</a></span><span class="date">20 дек 2026</span><span class="what">Жанровые рукава по 25 измеренным профилям (металл — по 655 lossless-трекам), Average time, системный звук через Core Audio tap, иконка приложения</span></li>
-          <li><span class="ver">1.3.32</span><span class="date">11 дек 2026</span><span class="what">Отчёт по треку: повторный клик во время анализа больше не запускает второй отчёт</span></li>
-          <li><span class="ver">1.3.31</span><span class="date">9 дек 2026</span><span class="what">Захват системного звука в standalone снова работает на актуальной macOS</span></li>
-          <li><span class="ver">1.3.30</span><span class="date">8 дек 2026</span><span class="what">Загруженный референс больше не пропадает при переоткрытии окна плагина</span></li>
-          <li><span class="ver">1.3.28</span><span class="date">7 дек 2026</span><span class="what">RESET выгружает референс и его слот; воспроизведение идёт до STOP</span></li>
-          <li><span class="ver">1.3.26</span><span class="date">7 дек 2026</span><span class="what">REF показывает понятный бейдж READY — PRESS PLAY вместо пустой полосы</span></li>
-          <li><span class="ver">1.3.22</span><span class="date">6 дек 2026</span><span class="what">SNAP занимает место MONO в правом столбце</span></li>
-          <li><span class="ver">1.3.21</span><span class="date">4 дек 2026</span><span class="what">Баннер обновления при запуске; на ARM обновление берёт arm64-установщик</span></li>
-          <li><span class="ver">1.3.20</span><span class="date">4 дек 2026</span><span class="what">Баннер новой версии при старте; RESET больше не выгружает референс</span></li>
-          <li><span class="ver">1.3.11</span><span class="date">2 дек 2026</span><span class="what">Показания под курсором переехали в инспектор — подсказка больше не обрезает последнюю строку</span></li>
-          <li><span class="ver">1.3.10</span><span class="date">2 дек 2026</span><span class="what">Наведение и соло на спектре совпадают у правого края; MATCH больше не переносит гейн между проектами</span></li>
-          <li><span class="ver">1.3.9</span><span class="date">1 дек 2026</span><span class="what">Вернулись шкалы спектра; водопад и полоса референса во весь блок; MATCH сдвигает кривую</span></li>
-          <li><span class="ver">1.3.8</span><span class="date">30 ноя 2026</span><span class="what">Кнопка полноэкранного режима переехала в правый столбец; подписи водопада и осциллографа исправлены</span></li>
-          <li><span class="ver">1.3.7</span><span class="date">30 ноя 2026</span><span class="what">Пакет arm64 для Linux (Raspberry Pi 5); .deb ставится и на Debian 12</span></li>
-          <li><span class="ver">1.3.6</span><span class="date">30 ноя 2026</span><span class="what">Битое или усечённое состояние проекта отклоняется, а не восстанавливается наполовину</span></li>
-          <li><span class="ver">1.3.5</span><span class="date">30 ноя 2026</span><span class="what">Кнопка полноэкранного FFT теперь видна; осциллограф показывает все 3,2 с</span></li>
-          <li><span class="ver">1.3.4</span><span class="date">28 ноя 2026</span><span class="what">Установщик macOS больше не переносит бандл AAX</span></li>
-          <li><span class="ver">1.3.3</span><span class="date">27 ноя 2026</span><span class="what">У полосы референса такой же отступ, как у остальных панелей</span></li>
-          <li><span class="ver">1.3.2</span><span class="date">27 ноя 2026</span><span class="what">Системный звук просит разрешение macOS, а не показывает ошибку</span></li>
+          <li><span class="ver"><a href="1.5/">1.5.0</a></span><span class="date">20 дек 2026</span><span class="what">Жанровые рукава: 25 измеренных профилей, Average time, системный звук через Core Audio tap</span></li>
+          <li><span class="ver">1.3.0</span><span class="date">27 ноя 2026</span><span class="what">Системный звук в standalone: измеряйте то, что играет компьютер (macOS, бесплатно в Lite)</span></li>
+          <li><span class="ver">1.2.0</span><span class="date">27 ноя 2026</span><span class="what">Стерео-поле по полосам и одностраничный PDF-отчёт по треку</span></li>
+          <li><span class="ver">1.1.0</span><span class="date">26 ноя 2026</span><span class="what">Полноэкранный FFT-вид</span></li>
         </ul>
         <a class="updates-more" href="https://github.com/ltillegal/ludensscope/releases">Все релизы с описанием</a>
       </div>
