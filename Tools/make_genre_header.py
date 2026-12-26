@@ -104,12 +104,14 @@ def remove_block(text, ident):
     return pattern.sub("\n", text)
 
 
-def update_all(text, idents):
+def update_all(text, idents, dropped=()):
     match = re.search(r"(    inline const GenreProfile\* const all\[\] = \{\n)(.*?)(    \};\n)", text, re.S)
     if match is None:
         raise SystemExit("all[] not found in header")
     entries = [line.strip() for line in match.group(2).splitlines() if line.strip()]
     entries = [line for line in entries if line.rstrip(',') != ""]
+    dropped = set(dropped)
+    entries = [line for line in entries if line[len("&"):].rstrip(",") not in dropped]
     wanted = set(idents)
     present = {line[len("&"):].rstrip(",") for line in entries}
     # Replacing a profile must not move it to the end of the menu: the order in
@@ -173,11 +175,13 @@ def build_profile(ident, title, label, tracks):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spectrum", required=True, help="JSONL from LudensScopeAnalyze --spectrum")
+    parser.add_argument("--spectrum", help="JSONL from LudensScopeAnalyze --spectrum")
     parser.add_argument("--header", default="Source/ui/GenreProfiles.h")
     parser.add_argument("--genre", action="append", default=[],
                         metavar="TITLE=IDENT=LABEL=FOLDER",
                         help="e.g. DRILL=drill=drill=drill_uk")
+    parser.add_argument("--drop", action="append", default=[], metavar="IDENT",
+                        help="remove a profile and its entry from all[]")
     args = parser.parse_args()
 
     specs = []
@@ -186,11 +190,13 @@ def main():
         if len(parts) != 4:
             raise SystemExit("bad --genre %r, need TITLE=IDENT=LABEL=FOLDER" % raw)
         specs.append(parts)
-    if not specs:
-        raise SystemExit("at least one --genre is required")
+    if not specs and not args.drop:
+        raise SystemExit("at least one --genre or --drop is required")
+    if specs and not args.spectrum:
+        raise SystemExit("--spectrum is required with --genre")
 
     wanted = {ident: folder for _, ident, _, folder in specs}
-    tracks = collect(args.spectrum, wanted)
+    tracks = collect(args.spectrum, wanted) if wanted else {}
 
     with open(args.header, "r", encoding="utf-8") as stream:
         text = stream.read()
@@ -208,13 +214,15 @@ def main():
 
     for ident in idents:
         text = remove_block(text, ident)
+    for ident in args.drop:
+        text = remove_block(text, ident)
 
     marker = "    inline const GenreProfile* const all[] = {"
     if marker not in text:
         raise SystemExit("all[] marker not found")
     text = text.replace(marker, "".join(blocks) + "\n" + marker)
 
-    text = update_all(text, idents)
+    text = update_all(text, idents, args.drop)
 
     lines = text.splitlines(keepends=True)
     if len(lines) > 1 and lines[1].startswith("// Источник:"):

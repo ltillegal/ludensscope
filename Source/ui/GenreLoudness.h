@@ -117,11 +117,6 @@ namespace genreLoudness
         5.00f
     };
 
-    inline const GenreLoudness afro_dancehall {
-        "AFRO/DANCEHALL", "afro", 1,
-        -9.15f, -9.15f, -9.15f,
-        5.80f
-    };
 
     inline const GenreLoudness* const all[] = {
         &pop,
@@ -141,7 +136,6 @@ namespace genreLoudness
         &core,
         &black,
         &noise_ind,
-        &afro_dancehall,
     };
 
     inline int count() noexcept { return (int) (sizeof (all) / sizeof (all[0])); }
