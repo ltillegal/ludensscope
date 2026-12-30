@@ -7,7 +7,7 @@
 namespace
 {
     constexpr int snapshotMagic = 0x4c444e53; // 'LDNS'
-    constexpr int snapshotVersion = 24;
+    constexpr int snapshotVersion = 25;
 
     // One serialized reference slot is a path, the valid flag, the curve, the
     // LUFS figure and three doubles. Keep this next to the reader so a change in
@@ -160,6 +160,9 @@ namespace
             }
 
             if (version >= 24 && ! reader.skip (4)) // spectrum average time
+                return false;
+
+            if (version >= 25 && ! reader.skip (4)) // loudness target preset
                 return false;
         }
 
@@ -1121,6 +1124,7 @@ void LudensScopeProcessor::getStateInformation (juce::MemoryBlock& destData)
     stream.writeInt (viewSettingsValue.referenceCurve);
     stream.writeInt (viewSettingsValue.sleeveOnReference);
     stream.writeInt (viewSettingsValue.averageTimeIndex);
+    stream.writeInt (viewSettingsValue.targetPreset);
 
     syncActiveReferenceSlot();
 
@@ -1302,6 +1306,9 @@ void LudensScopeProcessor::setStateInformation (const void* data, int sizeInByte
 
             if (version >= 24)
                 view.averageTimeIndex = juce::jlimit (0, 4, stream.readInt());
+
+            if (version >= 25)
+                view.targetPreset = juce::jlimit (-1, 31, stream.readInt());
         }
 
         if (view.waterfallHistory != 1 && view.waterfallHistory != 2

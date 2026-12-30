@@ -1998,6 +1998,7 @@ int main (int argc, char** argv)
     testView.rangeLow = 50.0f;
     testView.rangeHigh = 5000.0f;
     testView.targetLufs = -16.0f;
+    testView.targetPreset = 1;   // Apple Music -16, the v25 field
     testView.waterfallHistory = 4;
     testView.oscWindow = 4096;
     testView.oscGain = 2.0f;
@@ -2053,6 +2054,7 @@ int main (int argc, char** argv)
         && std::abs (restoredView.rangeLow - 50.0f) < 1.0f
         && std::abs (restoredView.rangeHigh - 5000.0f) < 1.0f
         && std::abs (restoredView.targetLufs + 16.0f) < 0.1f
+        && restoredView.targetPreset == 1
         && restoredView.waterfallHistory == 4
         && restoredView.oscWindow == 4096
         && std::abs (restoredView.oscGain - 2.0f) < 0.01f;
@@ -2350,15 +2352,15 @@ int main (int argc, char** argv)
     presetFile.deleteFile();
     std::printf ("curve presets: %s\n", presetOk ? "ok" : "FAIL");
 
-    // Loudness target stepper: four presets in a ring, a custom value snaps
-    // to the list, and the platform gain is the reduction a normaliser
-    // applies (never a boost).
+    // Loudness target stepper: the platform presets form a ring, a custom
+    // value snaps to the list, and the platform gain is the reduction a
+    // normaliser applies (never a boost).
     const bool targetCycleOk = MeterPanel::steppedTargetIndex (-1, 1) == 0
         && MeterPanel::steppedTargetIndex (-1, -1) == 0
-        && MeterPanel::steppedTargetIndex (0, -1) == 3
+        && MeterPanel::steppedTargetIndex (0, -1) == 6
         && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (0, 1)].lufs == -16.0f
-        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (2, 1)].lufs == -9.0f
-        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (3, 1)].lufs == -14.0f
+        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (5, 1)].lufs == -9.0f
+        && MeterPanel::targetPresets()[(size_t) MeterPanel::steppedTargetIndex (6, 1)].lufs == -14.0f
         && MeterPanel::targetPresetIndex (-18.0f) == -1
         && MeterPanel::targetPresetIndex (-14.0f) == 0;
 

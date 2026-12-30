@@ -2443,6 +2443,14 @@ void LudensScopeEditor::applyViewSettings (const LudensScopeProcessor::ViewSetti
 
     meterPanel.setTarget (settings.targetLufs);
 
+    if (settings.targetPreset >= 0
+        && settings.targetPreset < (int) MeterPanel::targetPresets().size()
+        && std::abs (MeterPanel::targetPresets()[(size_t) settings.targetPreset].lufs
+                     - settings.targetLufs) < 0.05f)
+    {
+        meterPanel.setTargetPreset (settings.targetPreset);
+    }
+
     oscilloscopeView.setWindowSamples (settings.oscWindow);
     oscilloscopeView.setVerticalGain (settings.oscGain);
 
@@ -2473,6 +2481,7 @@ void LudensScopeEditor::saveViewSettings()
     settings.rangeLow = rangeLow;
     settings.rangeHigh = rangeHigh;
     settings.targetLufs = meterPanel.getTarget();
+    settings.targetPreset = meterPanel.getSelectedPreset();
     settings.waterfallHistory = waterfallHistory;
     settings.waterfallRatio = waterfallRatio;
     settings.gainStaging = full ? (gainStaging ? 1 : 0) : preserved.gainStaging;

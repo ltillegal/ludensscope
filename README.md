@@ -184,8 +184,11 @@ cmake --build --preset dev -j$(nproc)
    selected target curve is stored in the project.
 3. LOUDNESS: momentary (400 ms), short-term (3 s), integrated (gated at
    −70 LUFS / −10 LU). Click `TGT` in the header to choose a target
-   (−14/−16/−18/−23); a mark appears on the integrated bar with the deviation in
-   LU below it. The last 60 seconds are drawn as three lines - momentary (M),
+   (Spotify −14, Apple Music −16, YouTube/Tidal −14, Podcast −16, EBU R128 −23,
+   Club −9, or a custom −18); a mark appears on the integrated bar with the
+   deviation in LU below it. The readout on the right shows the gain the
+   platform applies and the true peak after it, flagged when that peak is
+   above −1 dBTP. The last 60 seconds are drawn as three lines - momentary (M),
    short-term (S, filled) and integrated (I) - together with the target line;
    hover the plot for the exact readings at that point.
 4. TRUE PEAK — 4x oversampling, dBTP. Red above −1 dBTP. LRA — loudness range

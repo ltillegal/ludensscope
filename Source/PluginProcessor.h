@@ -236,6 +236,7 @@ public:
         float rangeLow = 20.0f;
         float rangeHigh = 20000.0f;
         float targetLufs = -14.0f;
+        int targetPreset = -1;   // index into MeterPanel::targetPresets(), -1 custom/off
         int waterfallHistory = 2;
         int oscWindow = 0;
         float oscGain = 2.0f;

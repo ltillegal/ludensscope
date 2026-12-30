@@ -106,13 +106,35 @@ public:
     {
         targetEnabled = lufs > -90.0f;
         targetLufs = targetEnabled ? lufs : -14.0f;
+        selectedPreset = targetEnabled ? targetPresetIndex (targetLufs) : -1;
     }
 
     float getTarget() const noexcept { return targetEnabled ? targetLufs : -100.0f; }
 
-    // Integrated loudness targets offered by the stepper. Spotify boosts
-    // quiet masters as well as lowering loud ones, broadcast and club are
-    // plain references with no playback normalisation.
+    // Index into targetPresets() for the selected platform, or -1 for a custom
+    // target / target off. Two platforms can share the same LUFS value (-14 is
+    // Spotify, YouTube and Tidal), so the index is persisted next to the value.
+    int getSelectedPreset() const noexcept { return targetEnabled ? selectedPreset : -1; }
+
+    void setTargetPreset (int index) noexcept
+    {
+        const auto& presets = targetPresets();
+
+        if (index < 0 || index >= (int) presets.size())
+        {
+            selectedPreset = -1;
+            return;
+        }
+
+        targetEnabled = true;
+        targetLufs = presets[(size_t) index].lufs;
+        selectedPreset = index;
+    }
+
+    // Integrated loudness targets offered by the stepper and the menu. The
+    // platform entries follow the documented reference levels and true-peak
+    // ceilings; Spotify and Apple Music are modelled as also lifting quiet
+    // masters (with a -1 dBTP ceiling), the rest only lower loud ones.
     struct TargetPreset
     {
         const char* name;
@@ -124,10 +146,13 @@ public:
     static const std::vector<TargetPreset>& targetPresets()
     {
         static const std::vector<TargetPreset> presets = {
-            { "STREAMING", "SPOTIFY",  -14.0f, true  },
-            { "PODCAST",   "PODCAST",  -16.0f, false },
-            { "BROADCAST", "EBU R128", -23.0f, false },
-            { "CLUB",      "CLUB",      -9.0f, false },
+            { "SPOTIFY",     "SPOTIFY",  -14.0f, true  },
+            { "APPLE MUSIC", "APPLE",    -16.0f, true  },
+            { "YOUTUBE",     "YOUTUBE",  -14.0f, false },
+            { "TIDAL",       "TIDAL",    -14.0f, false },
+            { "PODCAST",     "PODCAST",  -16.0f, false },
+            { "EBU R128",    "EBU R128", -23.0f, false },
+            { "CLUB",        "CLUB",      -9.0f, false },
         };
 
         return presets;
@@ -203,8 +228,9 @@ public:
         {
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
             setTooltip ("Loudness target preset. The readout on the right is the gain the"
-                        " platform applies: Spotify also lifts quiet masters, but stops 1 dB"
-                        " below full scale; YouTube, Tidal, Amazon and Deezer only lower.");
+                        " platform applies and the true peak after it: Spotify and Apple"
+                        " Music also lift quiet masters, but stop 1 dB below full scale;"
+                        " YouTube, Tidal, Podcast, EBU R128 and Club only lower.");
         }
         else if (historyArea.contains (e.getPosition()) && historyCount >= 2)
         {
@@ -480,11 +506,19 @@ public:
                                 float chosen = -100.0f;
 
                                 if (result >= 1 && result <= (int) targetPresets().size())
+                                {
+                                    safe->setTargetPreset (result - 1);
                                     chosen = targetPresets()[(size_t) (result - 1)].lufs;
+                                }
                                 else if (result == 100)
+                                {
+                                    safe->setTarget (-18.0f);
                                     chosen = -18.0f;
-
-                                safe->setTarget (chosen);
+                                }
+                                else
+                                {
+                                    safe->setTarget (-100.0f);
+                                }
 
                                 if (safe->onTargetChange)
                                     safe->onTargetChange (chosen);
@@ -510,11 +544,11 @@ private:
 
     void stepTarget (int delta)
     {
-        const int current = targetEnabled ? targetPresetIndex (targetLufs) : -1;
+        const int current = targetEnabled ? selectedPreset : -1;
         const int next = steppedTargetIndex (current, delta);
         const float chosen = targetPresets()[(size_t) next].lufs;
 
-        setTarget (chosen);
+        setTargetPreset (next);
 
         if (onTargetChange)
             onTargetChange (chosen);
@@ -552,16 +586,39 @@ private:
         if (! targetEnabled || integrated <= -99.0f)
             return {};
 
-        const int index = targetPresetIndex (targetLufs);
+        const int index = selectedPreset >= 0 && selectedPreset < (int) targetPresets().size()
+                              ? selectedPreset : targetPresetIndex (targetLufs);
         const bool boosts = index >= 0 && targetPresets()[(size_t) index].boosts;
         const juce::String tag = index >= 0 ? juce::String (targetPresets()[(size_t) index].tag)
                                             : juce::String ("TGT");
         const float raw = integrated - targetLufs;
+        const float gain = platformGain (integrated, truePeakHold, targetLufs, boosts);
+
+        // The gain the platform applies, then what that gain does to the true
+        // peak: the post-normalisation peak is the number to watch against the
+        // -1 dBTP ceiling.
+        const auto withPeak = [&] (juce::String text)
+        {
+            if (truePeakHold > -99.0f && std::abs (gain) > 0.05f)
+            {
+                const float peak = truePeakHold + gain;
+
+                if (peak > -1.0f)
+                {
+                    colour = theme::hot;
+                    text += "  TP +" + juce::String (peak, 1);
+                }
+                else
+                {
+                    text += juce::String::fromUTF8 ("  \u2192 TP ") + juce::String (peak, 1);
+                }
+            }
+
+            return text;
+        };
 
         if (boosts)
         {
-            const float gain = platformGain (integrated, truePeakHold, targetLufs, true);
-
             if (std::abs (gain) < 0.1f)
             {
                 colour = theme::good;
@@ -571,16 +628,16 @@ private:
             if (gain < 0.0f)
             {
                 colour = gain < -1.5f ? theme::hot : theme::accent2;
-                return tag + " " + juce::String (gain, 1) + " dB";
+                return withPeak (tag + " " + juce::String (gain, 1) + " dB");
             }
 
             colour = theme::cold;
-            return tag + " +" + juce::String (gain, 1) + " dB";
+            return withPeak (tag + " +" + juce::String (gain, 1) + " dB");
         }
 
         colour = theme::statusColour (theme::lufsStatus (integrated, targetLufs, true));
 
-        return tag + " " + (raw >= 0.0f ? "+" : "") + juce::String (raw, 1) + " dB";
+        return withPeak (tag + " " + (raw >= 0.0f ? "+" : "") + juce::String (raw, 1) + " dB");
     }
 
     void drawTargetRow (juce::Graphics& g, juce::Rectangle<float> row)
@@ -596,7 +653,7 @@ private:
 
         row.removeFromLeft (6.0f);
 
-        const int index = targetEnabled ? targetPresetIndex (targetLufs) : -1;
+        const int index = targetEnabled ? selectedPreset : -1;
         const juce::String name = ! targetEnabled ? juce::String ("TARGET OFF")
                                   : index >= 0 ? juce::String (targetPresets()[(size_t) index].name)
                                                : juce::String ("CUSTOM");
@@ -1028,6 +1085,7 @@ private:
 
     bool targetEnabled = true;
     float targetLufs = -14.0f;
+    int selectedPreset = 0;
     float uiScale = 1.0f;
 
     juce::Rectangle<int> prevArea, nextArea, targetArea, resetArea;
