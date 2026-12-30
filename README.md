@@ -185,8 +185,9 @@ cmake --build --preset dev -j$(nproc)
 3. LOUDNESS: momentary (400 ms), short-term (3 s), integrated (gated at
    −70 LUFS / −10 LU). Click `TGT` in the header to choose a target
    (−14/−16/−18/−23); a mark appears on the integrated bar with the deviation in
-   LU below it. The short-term history for the last 60 seconds is drawn with the
-   target line.
+   LU below it. The last 60 seconds are drawn as three lines - momentary (M),
+   short-term (S, filled) and integrated (I) - together with the target line;
+   hover the plot for the exact readings at that point.
 4. TRUE PEAK — 4x oversampling, dBTP. Red above −1 dBTP. LRA — loudness range
    (EBU 3342), PLR — peak-to-loudness, CLIP — the number of samples ≥ 0 dBFS
    plus intersample overs.

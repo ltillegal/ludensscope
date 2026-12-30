@@ -64,10 +64,14 @@ public:
         {
             historyTick = 0;
 
-            if (historyValues[(size_t) historyWrite] != newShortTerm)
+            if (historyShortTerm[(size_t) historyWrite] != newShortTerm
+                || historyMomentary[(size_t) historyWrite] != newMomentary
+                || historyIntegrated[(size_t) historyWrite] != newIntegrated)
                 changed = true;
 
-            historyValues[(size_t) historyWrite] = newShortTerm;
+            historyMomentary[(size_t) historyWrite] = newMomentary;
+            historyShortTerm[(size_t) historyWrite] = newShortTerm;
+            historyIntegrated[(size_t) historyWrite] = newIntegrated;
             historyWrite = (historyWrite + 1) % historyCapacity;
 
             const int nextCount = juce::jmin (historyCapacity, historyCount + 1);
@@ -87,6 +91,8 @@ public:
     {
         historyCount = 0;
         historyWrite = 0;
+        hoverHistory = false;
+        hoverHistoryIndex = -1;
         repaint();
     }
 
@@ -200,6 +206,32 @@ public:
                         " platform applies: Spotify also lifts quiet masters, but stops 1 dB"
                         " below full scale; YouTube, Tidal, Amazon and Deezer only lower.");
         }
+        else if (historyArea.contains (e.getPosition()) && historyCount >= 2)
+        {
+            setMouseCursor (juce::MouseCursor::CrosshairCursor);
+            const int k = historyIndexAt (e.getPosition().x);
+
+            if (k >= 0)
+            {
+                hoverHistory = true;
+
+                if (hoverHistoryIndex != k)
+                {
+                    hoverHistoryIndex = k;
+                    repaint();
+                }
+
+                const int slot = historySlot (k);
+                const float seconds = (float) (historyCount - 1 - k)
+                                      * (historySeconds / (float) (historyCapacity - 1));
+
+                setTooltip ("Loudness history  -  " + juce::String (seconds, 1) + " s ago\n"
+                            + "M " + juce::String (historyMomentary[(size_t) slot], 1)
+                            + "   S " + juce::String (historyShortTerm[(size_t) slot], 1)
+                            + "   I " + juce::String (historyIntegrated[(size_t) slot], 1)
+                            + " LUFS");
+            }
+        }
         else
         {
             setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -227,6 +259,13 @@ public:
         if (hoverPrev || hoverNext || hoverTarget)
         {
             hoverPrev = hoverNext = hoverTarget = false;
+            repaint();
+        }
+
+        if (hoverHistory)
+        {
+            hoverHistory = false;
+            hoverHistoryIndex = -1;
             repaint();
         }
     }
@@ -795,8 +834,11 @@ private:
         drawLevelBar (g, area.removeFromTop (7.0f), value, valid ? colour : theme::gridStrong, false);
     }
 
-    void drawHistory (juce::Graphics& g, juce::Rectangle<float> area) const
+    void drawHistory (juce::Graphics& g, juce::Rectangle<float> area)
     {
+        historyArea = area.transformedBy (juce::AffineTransform::scale (uiScale))
+                          .toNearestInt();
+
         // On the light palette the grid colour is a heavy grey: keep the plot
         // a light wash there so the curve stays the brightest thing.
         g.setColour (theme::isLight() ? theme::grid.withAlpha (0.30f) : theme::grid);
@@ -816,24 +858,48 @@ private:
             return area.getBottom() - area.getHeight() * t;
         };
 
-        juce::Path path, filled;
+        const auto xFor = [&] (int k)
+        {
+            return area.getX() + area.getWidth() * (float) k
+                   / (float) (historyCount - 1);
+        };
+
+        const auto pathFor = [&] (const std::array<float, historyCapacity>& values)
+        {
+            juce::Path path;
+
+            for (int k = 0; k < historyCount; ++k)
+            {
+                const float x = xFor (k);
+                const float y = yFor (values[(size_t) historySlot (k)]);
+
+                if (k == 0)
+                    path.startNewSubPath (x, y);
+                else
+                    path.lineTo (x, y);
+            }
+
+            return path;
+        };
+
+        // The short-term fill is the body of the plot; momentary is the fast
+        // reading, short-term the one the fill belongs to, and integrated the
+        // long-term line the target is judged against.
+        juce::Path shortPath = pathFor (historyShortTerm);
+        juce::Path filled;
 
         for (int k = 0; k < historyCount; ++k)
         {
-            const int index = (historyWrite - historyCount + k + historyCapacity) % historyCapacity;
-            const float x = area.getX() + area.getWidth() * (float) k
-                            / (float) (historyCount - 1);
-            const float y = yFor (historyValues[(size_t) index]);
+            const float x = xFor (k);
+            const float y = yFor (historyShortTerm[(size_t) historySlot (k)]);
 
             if (k == 0)
             {
-                path.startNewSubPath (x, y);
                 filled.startNewSubPath (x, area.getBottom());
                 filled.lineTo (x, y);
             }
             else
             {
-                path.lineTo (x, y);
                 filled.lineTo (x, y);
             }
         }
@@ -845,12 +911,18 @@ private:
                                                            theme::accent.withAlpha (0.0f), area.getBottom()));
         g.fillPath (filled);
 
+        g.setColour (theme::cold.withAlpha (0.55f));
+        g.strokePath (pathFor (historyMomentary), juce::PathStrokeType (0.9f));
+
         // Two soft passes under one crisp line: a cheap glow that keeps the
         // history readable over the panel gradient without blurring it.
         g.setColour (theme::accent.withAlpha (0.18f));
-        g.strokePath (path, juce::PathStrokeType (3.0f));
+        g.strokePath (shortPath, juce::PathStrokeType (3.0f));
         g.setColour (theme::accent.withAlpha (0.95f));
-        g.strokePath (path, juce::PathStrokeType (1.4f));
+        g.strokePath (shortPath, juce::PathStrokeType (1.4f));
+
+        g.setColour (theme::accent2.withAlpha (0.95f));
+        g.strokePath (pathFor (historyIntegrated), juce::PathStrokeType (1.3f));
 
         if (targetEnabled)
         {
@@ -859,7 +931,37 @@ private:
             g.drawHorizontalLine ((int) std::round (y), area.getX(), area.getRight());
         }
 
-        g.setFont (theme::labelFont (8.0f));
+        // Hover: a vertical line and a dot on the short-term curve; the
+        // numbers themselves stay in the tooltip.
+        if (hoverHistory && hoverHistoryIndex >= 0 && hoverHistoryIndex < historyCount)
+        {
+            const float x = xFor (hoverHistoryIndex);
+            g.setColour (theme::text.withAlpha (0.35f));
+            g.drawVerticalLine ((int) std::round (x), area.getY(), area.getBottom());
+
+            const float y = yFor (historyShortTerm[(size_t) historySlot (hoverHistoryIndex)]);
+            g.setColour (theme::accent);
+            g.fillEllipse (juce::Rectangle<float> (x - 2.0f, y - 2.0f, 4.0f, 4.0f));
+        }
+
+        // Tiny colour key for the three readings.
+        {
+            auto legend = area.reduced (5.0f, 2.0f);
+            g.setFont (theme::labelFont (7.0f));
+
+            const auto chip = [&] (const char* text, juce::Colour colour)
+            {
+                const float w = juce::GlyphArrangement::getStringWidth (theme::labelFont (7.0f), text);
+                g.setColour (colour);
+                g.drawText (text, legend.removeFromLeft (w + 3.0f), juce::Justification::topLeft);
+            };
+
+            chip ("M", theme::cold.withAlpha (0.85f));
+            chip ("S", theme::accent.withAlpha (0.95f));
+            chip ("I", theme::accent2.withAlpha (0.95f));
+        }
+
+        g.setFont (theme::labelFont (7.5f));
         g.setColour (theme::textDim);
         g.drawText ("60 s", area.reduced (5.0f, 2.0f), juce::Justification::bottomLeft);
         g.drawText (juce::String (minDb, 0), area.reduced (5.0f, 2.0f),
@@ -879,11 +981,38 @@ private:
         g.drawText (value, row, juce::Justification::centredRight);
     }
 
+    // Ring buffer slot for the k-th visible history sample (0 = oldest).
+    int historySlot (int k) const noexcept
+    {
+        return (historyWrite - historyCount + k + historyCapacity) % historyCapacity;
+    }
+
+    // Maps a screen x coordinate to a visible sample index, or -1 when the
+    // pointer is outside the plot.
+    int historyIndexAt (int screenX) const noexcept
+    {
+        if (historyArea.getWidth() <= 0 || historyCount < 2)
+            return -1;
+
+        const float t = juce::jlimit (
+            0.0f, 1.0f,
+            (float) (screenX - historyArea.getX()) / (float) historyArea.getWidth());
+
+        return juce::jlimit (0, historyCount - 1,
+                             juce::roundToInt (t * (float) (historyCount - 1)));
+    }
+
     static constexpr int historyCapacity = 600;
-    std::array<float, historyCapacity> historyValues {};
+    static constexpr float historySeconds = 60.0f;
+    std::array<float, historyCapacity> historyMomentary {};
+    std::array<float, historyCapacity> historyShortTerm {};
+    std::array<float, historyCapacity> historyIntegrated {};
     int historyWrite = 0;
     int historyCount = 0;
     int historyTick = 0;
+    juce::Rectangle<int> historyArea;
+    int hoverHistoryIndex = -1;
+    bool hoverHistory = false;
 
     float momentary = -100.0f;
     float shortTerm = -100.0f;
