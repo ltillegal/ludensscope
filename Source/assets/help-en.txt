@@ -37,6 +37,7 @@ These settings change how the picture is drawn, not how it is measured.
 - Peak markers: marks the highest point each band has reached, so a short peak does not disappear between frames.
 - Side (M/S) curve: shows the side signal on its own, which is where the width and the stereo effects live.
 - Stereo field by band: a strip along the bottom that shows, band by band, how wide the material is. Something narrow in one band is often what makes a mix feel crowded.
+- Phone preview: plays the output through a phone/laptop speaker instead: mono, 300 Hz - 12 kHz, plus a small presence lift. The analysers keep reading the real mix. Toggle it in OPTIONS -> Display or with P.
 - REF curve: draws the reference as a dashed curve. Off by default, because some people prefer only the filled comparison.
 - Gain staging reference lines: marks the 0 VU line, with -18 dBFS (EBU) or -20 dBFS (SMPTE) as the reference.
 - Fullscreen FFT: the same as the FULL button.

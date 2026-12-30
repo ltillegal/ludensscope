@@ -1785,6 +1785,65 @@ int main (int argc, char** argv)
                  (double) monoLufs, (double) stereoLufs,
                  (double) (stereoLufs - monoLufs), monoLufsOk ? "ok" : "FAIL");
 
+    // Phone preview: mono fold-down plus the band limit, on the output only.
+    // A low tone must lose most of its energy and a stereo signal must collapse
+    // to the same signal in both channels.
+    {
+        processor.setPhonePreview (true);
+
+        float lowRms = 0.0f, highRms = 0.0f;
+        bool phoneMono = true;
+
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            juce::AudioBuffer<float> phoneBuffer (2, 4096);
+            phoneBuffer.clear();
+
+            const float freq = pass == 0 ? 80.0f : 3000.0f;
+
+            for (int i = 0; i < 4096; ++i)
+            {
+                const float sine = 0.25f * std::sin (juce::MathConstants<float>::twoPi
+                                                     * freq * (float) i / 48000.0f);
+                phoneBuffer.setSample (0, i, sine);
+                phoneBuffer.setSample (1, i, pass == 0 ? sine : 0.0f);
+            }
+
+            processor.processBlock (phoneBuffer, midi);
+
+            double sum = 0.0;
+
+            for (int i = 3072; i < 4096; ++i)
+            {
+                if (pass == 1)
+                    phoneMono = phoneMono
+                        && std::abs (phoneBuffer.getSample (0, i)
+                                     - phoneBuffer.getSample (1, i)) < 1.0e-6f;
+
+                sum += (double) phoneBuffer.getSample (0, i)
+                       * (double) phoneBuffer.getSample (0, i);
+            }
+
+            const float rms = (float) std::sqrt (sum / 1024.0);
+
+            if (pass == 0)
+                lowRms = rms;
+            else
+                highRms = rms;
+        }
+
+        processor.setPhonePreview (false);
+
+        juce::AudioBuffer<float> settleBuffer (2, 2048);
+        settleBuffer.clear();
+        processor.processBlock (settleBuffer, midi);
+
+        const bool phoneOk = lowRms < 0.06f && highRms > 0.06f && phoneMono;
+        std::printf ("phone preview: low %.4f high %.4f mono %d (%s)\n",
+                     (double) lowRms, (double) highRms, (int) phoneMono,
+                     phoneOk ? "ok" : "FAIL");
+    }
+
     // Clip counter smoke check: one full-scale sample in each channel.
     juce::AudioBuffer<float> clipBuffer (2, 64);
     clipBuffer.clear();

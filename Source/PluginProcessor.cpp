@@ -264,6 +264,16 @@ void LudensScopeProcessor::prepareToPlay (double sampleRate, int)
     referenceCurrentGain = 1.0f;
     referencePlaying.store (false);
     referenceAudible.store (false);
+
+    // Phone / laptop speaker translation preview: the band limit and the
+    // presence lift are fixed, so the coefficients only depend on the rate.
+    phoneHighPass = makeHighPass (sampleRate, 300.0, 0.7071);
+    phoneLowPass = makeLowPass (sampleRate, 12000.0, 0.7071);
+    phonePeak = makePeak (sampleRate, 2500.0, 2.5, 0.8);
+    phoneHighPassMemory = {};
+    phoneLowPassMemory = {};
+    phonePeakMemory = {};
+    phoneMix = 0.0f;
 }
 
 std::shared_ptr<juce::AudioBuffer<float>> LudensScopeProcessor::copyReferenceAudio() const
@@ -913,6 +923,51 @@ void LudensScopeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                                           processBiquad (highPass, soloHighPassMemory[1], soloR[i]));
         }
     }
+
+    // Phone / laptop speaker translation preview: mono fold-down plus a
+    // 300 Hz - 12 kHz band limit and a presence lift, on the outgoing audio
+    // only. A short equal-power ramp keeps the toggle free of clicks.
+    const bool phoneOn = phonePreviewActive.load (std::memory_order_relaxed);
+
+    if (phoneOn || phoneMix > 0.0f)
+    {
+        if (phoneOn && phoneMix <= 0.0f)
+        {
+            phoneHighPassMemory = {};
+            phoneLowPassMemory = {};
+            phonePeakMemory = {};
+        }
+
+        const float rate = (float) juce::jmax (1.0, getSampleRate());
+        const float mixStep = 1.0f / (rate * 0.02f);
+        const float targetMix = phoneOn ? 1.0f : 0.0f;
+
+        auto* phoneL = buffer.getWritePointer (0);
+        auto* phoneR = stereo ? buffer.getWritePointer (1) : phoneL;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            phoneMix += juce::jlimit (-mixStep, mixStep, targetMix - phoneMix);
+
+            float mono = 0.5f * (phoneL[i] + phoneR[i]);
+            mono = processBiquad (phoneHighPass, phoneHighPassMemory, mono);
+            mono = processBiquad (phoneLowPass, phoneLowPassMemory, mono);
+            mono = processBiquad (phonePeak, phonePeakMemory, mono);
+
+            phoneL[i] = phoneL[i] * (1.0f - phoneMix) + mono * phoneMix;
+
+            if (stereo)
+                phoneR[i] = phoneR[i] * (1.0f - phoneMix) + mono * phoneMix;
+        }
+
+        if (! phoneOn && phoneMix < 1.0e-4f)
+        {
+            phoneMix = 0.0f;
+            phoneHighPassMemory = {};
+            phoneLowPassMemory = {};
+            phonePeakMemory = {};
+        }
+    }
 }
 
 int LudensScopeProcessor::readSamples (float* left, float* right, int maxFrames) noexcept
@@ -1360,6 +1415,27 @@ LudensScopeProcessor::BiquadCoefficients LudensScopeProcessor::makeLowPass (
     coefficients.b2 = coefficients.b0;
     coefficients.a1 = (float) (-2.0 * cosw / a0);
     coefficients.a2 = (float) ((1.0 - alpha) / a0);
+    return coefficients;
+}
+
+// RBJ peaking EQ, used for the small presence lift of the phone preview.
+LudensScopeProcessor::BiquadCoefficients LudensScopeProcessor::makePeak (
+    double sampleRate, double frequency, double gainDb, double q) noexcept
+{
+    BiquadCoefficients coefficients;
+
+    const double w0 = 2.0 * juce::MathConstants<double>::pi
+                      * juce::jlimit (10.0, sampleRate * 0.45, frequency) / sampleRate;
+    const double cosw = std::cos (w0);
+    const double alpha = std::sin (w0) / (2.0 * q);
+    const double A = std::pow (10.0, gainDb / 40.0);
+    const double a0 = 1.0 + alpha / A;
+
+    coefficients.b0 = (float) ((1.0 + alpha * A) / a0);
+    coefficients.b1 = (float) (-2.0 * cosw / a0);
+    coefficients.b2 = (float) ((1.0 - alpha * A) / a0);
+    coefficients.a1 = (float) (-2.0 * cosw / a0);
+    coefficients.a2 = (float) ((1.0 - alpha / A) / a0);
     return coefficients;
 }
 

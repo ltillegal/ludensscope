@@ -174,6 +174,20 @@ public:
     void setBandSolo (bool active, float lowHz, float highHz);
     bool isBandSolo() const noexcept { return bandSoloActive.load(); }
 
+    // Translation preview: mono fold-down, 300 Hz - 12 kHz band limit and a
+    // small presence lift, applied to the outgoing audio only. The analysers
+    // keep reading the untouched mix, so the meters still describe the real
+    // master while the ear hears the phone speaker.
+    void setPhonePreview (bool active) noexcept
+    {
+        phonePreviewActive.store (active, std::memory_order_relaxed);
+    }
+
+    bool isPhonePreview() const noexcept
+    {
+        return phonePreviewActive.load (std::memory_order_relaxed);
+    }
+
     bool supportsMonoBuses() const;
     juce::int64 referenceAudioBytes() const;
     juce::int64 referenceSlotBytes (int slot) const;
@@ -295,6 +309,8 @@ private:
 
     static BiquadCoefficients makeHighPass (double sampleRate, double frequency, double q) noexcept;
     static BiquadCoefficients makeLowPass (double sampleRate, double frequency, double q) noexcept;
+    static BiquadCoefficients makePeak (double sampleRate, double frequency, double gainDb,
+                                        double q) noexcept;
     static float processBiquad (const BiquadCoefficients& coefficients,
                                 BiquadMemory& memory, float sample) noexcept;
 
@@ -378,6 +394,11 @@ private:
     bool soloCachedActive = false;
     BiquadMemory soloHighPassMemory[2];
     BiquadMemory soloLowPassMemory[2];
+
+    std::atomic<bool> phonePreviewActive { false };
+    BiquadCoefficients phoneHighPass, phoneLowPass, phonePeak;
+    BiquadMemory phoneHighPassMemory, phoneLowPassMemory, phonePeakMemory;
+    float phoneMix = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LudensScopeProcessor)
 };

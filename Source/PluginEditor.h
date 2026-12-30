@@ -159,6 +159,18 @@ public:
         repaint();
     }
 
+    void setPhonePreviewForTesting (bool enabled)
+    {
+        phonePreview = enabled;
+        processor.setPhonePreview (enabled);
+        repaint();
+    }
+
+    bool phonePreviewForTesting() const noexcept
+    {
+        return processor.isPhonePreview();
+    }
+
     void openGenreSleevePanelForTesting()
     {
         showGenreSleevePanel (localPointToGlobal (getLocalBounds().getCentre()));
@@ -375,6 +387,7 @@ private:
     bool showDifference = false;
     bool showSide = false;
     bool showStereoField = false;
+    bool phonePreview = false;
     bool gainStaging = false;
     int vuZeroDbfs = -18;
     int vuInputSmoothingMs = 80;

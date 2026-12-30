@@ -142,7 +142,9 @@ cmake --build --preset dev -j$(nproc)
    20 kHz partition, so a solo always selects one range. `FULL` (or `E`) fills
    the window with the spectrum; in PRO the reference strip stays at the bottom,
    and `OPTIONS → Display → Reference in fullscreen` turns that off;
-   the setting is saved with the project.
+   the setting is saved with the project. `OPTIONS → Display → Phone preview`
+   (or `P`) turns the output into a phone/laptop speaker - mono, 300 Hz - 12 kHz
+   plus a small presence lift - while the analysers keep measuring the real mix.
 
    In the fullscreen FFT, `OPTIONS → Experimental → Genres` adds a GENRE button
    in the right rail under FULL: it shows the current profile and opens the

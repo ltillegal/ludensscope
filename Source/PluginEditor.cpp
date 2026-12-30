@@ -605,6 +605,7 @@ LudensScopeEditor::LudensScopeEditor (LudensScopeProcessor& p)
 
     applyFftSettings (processor.getFftSettings());
     applyViewSettings (processor.getViewSettings());
+    processor.setPhonePreview (phonePreview);
     applyReferenceSettings();
     lastStateRevision = processor.stateRevision();
 
@@ -652,6 +653,7 @@ LudensScopeEditor::~LudensScopeEditor()
 
     // Never leave the host's mix filtered or replaced once the window closes.
     processor.setBandSolo (false, 0.0f, 0.0f);
+    processor.setPhonePreview (false);
     processor.setReferencePlaying (false);
     processor.setReferenceAudible (false);
 
@@ -664,6 +666,7 @@ void LudensScopeEditor::visibilityChanged()
         return;
 
     processor.setBandSolo (false, 0.0f, 0.0f);
+    processor.setPhonePreview (false);
     processor.setReferencePlaying (false);
     processor.setReferenceAudible (false);
 
@@ -742,8 +745,19 @@ void LudensScopeEditor::paint (juce::Graphics& g)
 
     g.setFont (theme::detailFont (9.5f, uiScale));
     g.setColour (theme::textDim);
-    g.drawText ("STEREO ANALYZER   v" + juce::String (LUDENSCOPE_VERSION_STRING),
-                header, juce::Justification::centredLeft);
+    const juce::String subtitle = "STEREO ANALYZER   v" + juce::String (LUDENSCOPE_VERSION_STRING);
+    g.drawText (subtitle, header, juce::Justification::centredLeft);
+
+    if (phonePreview)
+    {
+        const auto subtitleFont = theme::detailFont (9.5f, uiScale);
+        const int subtitleWidth = juce::roundToInt (
+            juce::GlyphArrangement::getStringWidth (subtitleFont, subtitle));
+        g.setColour (theme::accent);
+        g.drawText (juce::String::fromUTF8 ("\u2022  PHONE PREVIEW"),
+                    header.withTrimmedLeft (subtitleWidth + 10),
+                    juce::Justification::centredLeft);
+    }
 
     if (isFull())
     {
@@ -1608,6 +1622,7 @@ void LudensScopeEditor::showFftMenu()
     displayMenu.addItem (600, full ? "Peak markers" : "Peak markers [PRO]", full, showPeakMarkers);
     displayMenu.addItem (602, full ? "Side (M/S) curve" : "Side (M/S) curve [PRO]", full, showSide);
     displayMenu.addItem (604, full ? "Stereo field by band" : "Stereo field by band [PRO]", full, showStereoField);
+    displayMenu.addItem (605, full ? "Phone preview" : "Phone preview [PRO]", full, phonePreview);
 
     displayMenu.addSeparator();
     displayMenu.addSectionHeader (full ? "Reference file" : "Reference file (PRO)");
@@ -1756,6 +1771,7 @@ void LudensScopeEditor::applyFftMenu (int result)
             || (result >= 720 && result <= 722)
             || result == 730
             || result == 731
+            || result == 605
             || (result >= 800 && result <= 803)
             || (result >= 900 && result <= 902)
             || result == 1000 || result == 1001
@@ -1937,6 +1953,12 @@ void LudensScopeEditor::applyFftMenu (int result)
         showStereoField = ! showStereoField;
         spectrumView.setShowStereoField (showStereoField);
         saveViewSettings();
+    }
+    else if (result == 605)
+    {
+        phonePreview = ! phonePreview;
+        processor.setPhonePreview (phonePreview);
+        repaint();
     }
     else if (result >= 900 && result < 903)
     {
@@ -4021,6 +4043,19 @@ bool LudensScopeEditor::keyPressed (const juce::KeyPress& key)
         case 'e':
         case 'E':
             toggleFftExpanded();
+            return true;
+
+        case 'p':
+        case 'P':
+            if (! isFull())
+            {
+                showUnlockDialog();
+                return true;
+            }
+
+            phonePreview = ! phonePreview;
+            processor.setPhonePreview (phonePreview);
+            repaint();
             return true;
 
         default:
